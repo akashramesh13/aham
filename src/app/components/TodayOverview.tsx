@@ -2,9 +2,10 @@ import { JournalService } from "@/backend/services/JournalService";
 import { JournalEntry } from "@/types/journal";
 import { Task } from "@/types/tasks";
 import { Theme } from "@/types/theme";
+import { fontStyle } from "@/styles/typography";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   AppState,
@@ -14,10 +15,16 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { useSharedValue, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
+import { router, useLocalSearchParams } from "expo-router";
 
 import useTheme from "../hooks/useTheme";
-
 import GratitudeCard from "./GratitudeCard";
 import HoursOfSleepCard from "./HoursOfSleepCard";
 import MoodCard from "./MoodCard";
@@ -66,8 +73,6 @@ const formatDate = (date: string) =>
     month: "long",
   });
 
-import { router, useLocalSearchParams } from "expo-router";
-
 export default function TodayOverview({
   isEditingPast,
   setIsEditingPast,
@@ -92,25 +97,46 @@ export default function TodayOverview({
   }, [date]);
 
   const [dirty, setDirty] = useState(false);
-
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [loadingDay, setLoadingDay] = useState(false);
-
   const [entry, setEntry] = useState<JournalEntry>(emptyEntry(today));
-
   const [tasks, setTasks] = useState<Task[]>(emptyTasks(today));
-
   const [carriedOverTasks, setCarriedOverTasks] = useState<Task[]>([]);
 
-  // Fade transition when switching days
   const contentOpacity = useSharedValue(1);
+  const contentTranslateY = useSharedValue(0);
   const contentAnimatedStyle = useAnimatedStyle(() => ({
     opacity: contentOpacity.value,
+    transform: [{ translateY: contentTranslateY.value }],
+  }));
+
+  // Track gentle daily reflection completeness (mood, sleep > 0, gratitude, tasks)
+  const { completedSteps, totalSteps } = useMemo(() => {
+    let done = 0;
+    if (entry.mood !== null) done += 1;
+    if ((entry.hoursOfSleep ?? 0) > 0) done += 1;
+    if (entry.gratitude.some((g) => g.trim().length > 0)) done += 1;
+    if (tasks.some((t) => t.title.trim().length > 0)) done += 1;
+    return { completedSteps: done, totalSteps: 4 };
+  }, [entry, tasks]);
+
+  const progressRatio = useSharedValue(0);
+  useEffect(() => {
+    progressRatio.value = withSpring(completedSteps / totalSteps, {
+      damping: 20,
+      stiffness: 180,
+    });
+  }, [completedSteps, totalSteps, progressRatio]);
+
+  const progressBarStyle = useAnimatedStyle(() => ({
+    width: `${Math.round(progressRatio.value * 100)}%`,
   }));
 
   const handleSave = async () => {
     if (!dirty || isSaving.current) return;
 
     isSaving.current = true;
+    setSaveState("saving");
 
     try {
       await JournalService.save(
@@ -121,35 +147,40 @@ export default function TodayOverview({
         tasks.map((task) => ({
           ...task,
           date: selectedDate,
-        })),
+        }))
       );
 
       setDirty(false);
+      setSaveState("saved");
     } catch (e) {
       console.error(e);
+      setSaveState("idle");
 
       Alert.alert(
         "Couldn't save",
-        "Something went wrong while saving your journal.",
+        "Something went wrong while saving your journal."
       );
     } finally {
       isSaving.current = false;
     }
   };
 
-  const loadDay = async (date: string) => {
-    contentOpacity.value = withTiming(0.3, { duration: 100 });
+  const loadDay = async (targetDate: string) => {
+    contentOpacity.value = withTiming(0.25, { duration: 110 });
+    contentTranslateY.value = withTiming(6, { duration: 110 });
     setLoadingDay(true);
 
-    const data = await JournalService.load(date);
+    const data = await JournalService.load(targetDate);
 
     setEntry(data.entry);
     setTasks(data.tasks);
     setCarriedOverTasks([]);
 
     setDirty(false);
+    setSaveState("idle");
     setLoadingDay(false);
-    contentOpacity.value = withTiming(1, { duration: 200 });
+    contentOpacity.value = withTiming(1, { duration: 240 });
+    contentTranslateY.value = withSpring(0, { damping: 20, stiffness: 240 });
   };
 
   useEffect(() => {
@@ -160,7 +191,6 @@ export default function TodayOverview({
     if (!dirty || loadingDay) return;
 
     const timer = setTimeout(handleSave, 400);
-
     return () => clearTimeout(timer);
   }, [dirty, loadingDay, entry, tasks]);
 
@@ -171,13 +201,12 @@ export default function TodayOverview({
         if (state !== "active") {
           await handleSave();
         }
-      },
+      }
     );
 
     return () => subscription.remove();
   }, [dirty, entry, tasks, selectedDate]);
 
-  // Use local state if props are not provided
   const [localIsEditingPast, setLocalIsEditingPast] = useState(false);
   const actualIsEditingPast = isEditingPast ?? localIsEditingPast;
   const actualSetIsEditingPast = setIsEditingPast ?? setLocalIsEditingPast;
@@ -196,7 +225,6 @@ export default function TodayOverview({
   };
 
   const changeDay = async (offset: number) => {
-    // Prevent navigating to future dates
     if (offset > 0 && selectedDate >= today) return;
 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -206,7 +234,6 @@ export default function TodayOverview({
     next.setDate(next.getDate() + offset);
     const nextDate = getLocalDateString(next);
 
-    // Don't go past today
     if (nextDate > today) return;
 
     setSelectedDate(nextDate);
@@ -218,27 +245,53 @@ export default function TodayOverview({
     actualSetIsEditingPast(false);
   }, [selectedDate]);
 
+  const progressMessage =
+    completedSteps === totalSteps
+      ? "Today's check-in complete"
+      : completedSteps === 0
+        ? "Start a quiet daily check-in"
+        : `${completedSteps} of ${totalSteps} check-ins logged`;
+
   return (
     <View>
       <View style={styles.header}>
         <View style={styles.left}>
           <Pressable
             onPress={() => changeDay(-1)}
+            accessibilityLabel="Previous day"
             style={({ pressed }) => [
               styles.iconButton,
               pressed && styles.pressed,
             ]}
           >
-            <Ionicons name="chevron-back" size={24} color={theme.text} />
+            <Ionicons name="chevron-back" size={20} color={theme.text} />
           </Pressable>
         </View>
 
         <Pressable
           style={({ pressed }) => [styles.center, pressed && styles.pressed]}
-          onPress={() => router.push({ pathname: "/", params: { tab: "calendar", selectedDate: selectedDate } })}
+          onPress={() =>
+            router.push({
+              pathname: "/",
+              params: { tab: "calendar", selectedDate },
+            })
+          }
+          accessibilityLabel="Open calendar"
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={styles.statusRow}>
             <Text style={styles.title}>Journal</Text>
+            {saveState !== "idle" && (
+              <View style={styles.saveBadge}>
+                <Ionicons
+                  name={saveState === "saving" ? "sync" : "checkmark-circle"}
+                  size={12}
+                  color={saveState === "saved" ? theme.success : theme.textMuted}
+                />
+                <Text style={styles.saveBadgeText}>
+                  {saveState === "saving" ? "Saving" : "Saved"}
+                </Text>
+              </View>
+            )}
           </View>
 
           <Text style={styles.weekday}>
@@ -249,29 +302,35 @@ export default function TodayOverview({
         </Pressable>
 
         <View style={styles.right}>
-          {selectedDate === today ? (
-            <Pressable
-              onPress={() => changeDay(1)}
-              style={({ pressed }) => [
-                styles.iconButton,
-                styles.iconButtonDisabled,
-                pressed && styles.pressed,
-              ]}
-              disabled
-            >
-              <Ionicons name="chevron-forward" size={24} color={theme.textSecondary + "44"} />
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={() => changeDay(1)}
-              style={({ pressed }) => [
-                styles.iconButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Ionicons name="chevron-forward" size={24} color={theme.text} />
-            </Pressable>
+          <Pressable
+            onPress={() => changeDay(1)}
+            accessibilityLabel="Next day"
+            style={({ pressed }) => [
+              styles.iconButton,
+              selectedDate === today && styles.iconButtonDisabled,
+              pressed && selectedDate !== today && styles.pressed,
+            ]}
+            disabled={selectedDate === today}
+          >
+            <Ionicons
+              name="chevron-forward"
+              size={20}
+              color={selectedDate === today ? theme.textMuted : theme.text}
+            />
+          </Pressable>
+        </View>
+      </View>
+
+      {/* Gentle Daily Progress Indicator */}
+      <View style={styles.progressContainer}>
+        <View style={styles.progressHeader}>
+          <Text style={styles.progressLabel}>{progressMessage}</Text>
+          {completedSteps === totalSteps && (
+            <Ionicons name="checkmark-circle" size={15} color={theme.success} />
           )}
+        </View>
+        <View style={styles.progressTrack}>
+          <Animated.View style={[styles.progressFill, progressBarStyle]} />
         </View>
       </View>
 
@@ -302,64 +361,71 @@ export default function TodayOverview({
           )}
         </View>
       )}
+
       <Animated.View
         pointerEvents={isReadOnly ? "none" : "auto"}
-        style={[{ opacity: isReadOnly ? 0.7 : 1 }, contentAnimatedStyle]}
+        style={[{ opacity: isReadOnly ? 0.72 : 1 }, contentAnimatedStyle]}
       >
         <Text style={styles.sectionTitle}>Daily Check-in</Text>
 
-        <View style={styles.topRow}>
-          <View style={styles.gridCol}>
-            <MoodCard
-              value={entry.mood}
-              onChange={(mood) => {
-                setDirty(true);
-                setEntry((prev) => ({
-                  ...prev,
-                  mood,
-                }));
-              }}
-            />
-          </View>
+        <Animated.View entering={FadeInDown.delay(40).duration(320)}>
+          <View style={styles.topRow}>
+            <View style={styles.gridCol}>
+              <MoodCard
+                value={entry.mood}
+                onChange={(mood) => {
+                  setDirty(true);
+                  setEntry((prev) => ({
+                    ...prev,
+                    mood,
+                  }));
+                }}
+              />
+            </View>
 
-          <View style={styles.gridCol}>
-            <HoursOfSleepCard
-              value={entry.hoursOfSleep}
-              onChange={(hoursOfSleep) => {
-                setDirty(true);
-                setEntry((prev) => ({
-                  ...prev,
-                  hoursOfSleep,
-                }));
-              }}
-            />
+            <View style={styles.gridCol}>
+              <HoursOfSleepCard
+                value={entry.hoursOfSleep}
+                onChange={(hoursOfSleep) => {
+                  setDirty(true);
+                  setEntry((prev) => ({
+                    ...prev,
+                    hoursOfSleep,
+                  }));
+                }}
+              />
+            </View>
           </View>
-        </View>
+        </Animated.View>
 
         <Text style={styles.sectionTitle}>Reflection</Text>
 
-        <GratitudeCard
-          gratitude={entry.gratitude}
-          onChange={(gratitude) => {
-            setDirty(true);
-            setEntry((prev) => ({
-              ...prev,
-              gratitude: gratitude ?? [""],
-            }));
-          }}
-        />
+        <Animated.View entering={FadeInDown.delay(100).duration(320)}>
+          <GratitudeCard
+            gratitude={entry.gratitude}
+            onChange={(gratitude) => {
+              setDirty(true);
+              setEntry((prev) => ({
+                ...prev,
+                gratitude: gratitude ?? [""],
+              }));
+            }}
+          />
+        </Animated.View>
 
         <Text style={styles.sectionTitle}>Tasks</Text>
 
-        <TasksCard
-          todayTasks={tasks}
-          onTodayTasksChange={(nextTasks) => {
-            setDirty(true);
-            setTasks(nextTasks);
-          }}
-          carriedOverTasks={carriedOverTasks}
-          onCarriedOverTasksChange={setCarriedOverTasks}
-        />
+        <Animated.View entering={FadeInDown.delay(150).duration(320)}>
+          <TasksCard
+            todayTasks={tasks}
+            onTodayTasksChange={(nextTasks) => {
+              setDirty(true);
+              setTasks(nextTasks);
+            }}
+            carriedOverTasks={carriedOverTasks}
+            onCarriedOverTasksChange={setCarriedOverTasks}
+          />
+        </Animated.View>
       </Animated.View>
     </View>
   );
@@ -368,71 +434,114 @@ export default function TodayOverview({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     header: {
-      marginTop: 16,
-      marginBottom: 8,
+      marginTop: 14,
+      marginBottom: 12,
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: 8,
+      paddingHorizontal: 4,
     },
     left: {
-      width: 80,
+      width: 56,
       alignItems: "flex-start",
     },
     center: {
       flex: 1,
       alignItems: "center",
     },
-
     right: {
-      width: 80,
+      width: 56,
       alignItems: "flex-end",
     },
-
+    statusRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    saveBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 980,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    saveBadgeText: {
+      ...fontStyle("medium"),
+      fontSize: 11,
+      color: theme.textSecondary,
+    },
     iconButton: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
       backgroundColor: theme.surface,
       alignItems: "center",
       justifyContent: "center",
       borderWidth: 1,
       borderColor: theme.border,
     },
-
     iconButtonDisabled: {
-      opacity: 0.4,
-      borderColor: theme.border + "44",
+      opacity: 0.35,
     },
-
     pressed: {
-      opacity: 0.7,
-      transform: [{ scale: 0.95 }],
+      opacity: 0.72,
+      transform: [{ scale: 0.96 }],
     },
-
+    progressContainer: {
+      marginTop: 4,
+      marginBottom: 8,
+      paddingHorizontal: 4,
+    },
+    progressHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 5,
+      marginBottom: 6,
+    },
+    progressLabel: {
+      ...fontStyle("medium"),
+      fontSize: 12.5,
+      color: theme.textSecondary,
+    },
+    progressTrack: {
+      height: 4,
+      borderRadius: 980,
+      backgroundColor: theme.surface2,
+      overflow: "hidden",
+      maxWidth: 220,
+      width: "100%",
+      alignSelf: "center",
+    },
+    progressFill: {
+      height: "100%",
+      borderRadius: 980,
+      backgroundColor: theme.accent,
+    },
     pillsContainer: {
       flexDirection: "row",
       justifyContent: "center",
-      gap: 12,
-      marginTop: 4,
+      gap: 10,
+      marginTop: 8,
       marginBottom: 8,
     },
-
     todayPill: {
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      backgroundColor: theme.accent + "15",
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      borderRadius: 20,
+      backgroundColor: theme.accentSoft,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 980,
     },
-
     todayPillText: {
       color: theme.accent,
-      fontWeight: "700",
+      ...fontStyle("semibold"),
       fontSize: 13,
     },
-
     editPill: {
       flexDirection: "row",
       alignItems: "center",
@@ -440,55 +549,48 @@ const createStyles = (theme: Theme) =>
       backgroundColor: theme.surface,
       borderWidth: 1,
       borderColor: theme.border,
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      borderRadius: 20,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 980,
     },
-
     editPillText: {
       color: theme.text,
-      fontWeight: "700",
+      ...fontStyle("semibold"),
       fontSize: 13,
     },
-
     title: {
-      color: theme.textSecondary,
-      fontWeight: "700",
-      fontSize: 14,
+      color: theme.textMuted,
+      ...fontStyle("semibold"),
+      fontSize: 12,
       textTransform: "uppercase",
-      letterSpacing: 1.5,
+      letterSpacing: 1.4,
     },
-
     weekday: {
-      marginTop: 4,
+      marginTop: 3,
       color: theme.text,
-      fontWeight: "800",
-      fontSize: 34,
-      letterSpacing: -1,
+      ...fontStyle("bold", true),
+      fontSize: 32,
+      letterSpacing: -0.7,
     },
-
     date: {
       marginTop: 2,
       color: theme.textSecondary,
-      fontWeight: "500",
-      fontSize: 16,
+      ...fontStyle("medium"),
+      fontSize: 15,
     },
     sectionTitle: {
       color: theme.text,
-      fontWeight: "700",
-      fontSize: 22,
-      marginTop: 32,
-      marginBottom: 16,
+      ...fontStyle("semibold", true),
+      fontSize: 20,
+      marginTop: 24,
+      marginBottom: 12,
       marginLeft: 4,
-      letterSpacing: -0.5,
+      letterSpacing: -0.4,
     },
     topRow: {
       flexDirection: "column",
-      gap: 16,
-      marginTop: 16,
-      marginBottom: 8,
+      gap: 14,
     },
-
     gridCol: {
       flex: 1,
     },

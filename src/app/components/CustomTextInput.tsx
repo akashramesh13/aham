@@ -1,43 +1,55 @@
 import { Theme } from "@/types/theme";
-import { forwardRef } from "react";
+import { fontStyle } from "@/styles/typography";
+import { forwardRef, useState } from "react";
 import { StyleSheet, TextInput, Platform } from "react-native";
 import useTheme from "../hooks/useTheme";
 import { CustomTextInputProps } from "@/types/customTextInput";
 
 const CustomTextInput = forwardRef<TextInput, CustomTextInputProps>(
-  ({ value, onChangeText, style, ...props }, ref) => {
+  ({ value, onChangeText, style, onFocus, onBlur, ...props }, ref) => {
     const { theme } = useTheme();
-    const styles = createStyles(theme);
+    const [focused, setFocused] = useState(false);
+    const styles = createStyles(theme, focused);
 
     return (
       <TextInput
         ref={ref}
         value={value}
         onChangeText={onChangeText}
-        selectionColor={theme.text}
-        placeholderTextColor={theme.textSecondary}
+        selectionColor={theme.accent}
+        placeholderTextColor={theme.textMuted}
         underlineColorAndroid="transparent"
+        onFocus={(e) => {
+          setFocused(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setFocused(false);
+          onBlur?.(e);
+        }}
         style={[
           styles.input,
           Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null,
-          style
+          style,
         ]}
         {...props}
       />
     );
-  },
+  }
 );
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, focused: boolean) =>
   StyleSheet.create({
     input: {
-      marginTop: 5,
-      paddingVertical: 10,
+      marginTop: 2,
+      paddingVertical: 11,
+      paddingHorizontal: 2,
       color: theme.text,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.text,
-      fontWeight: "400",
+      borderBottomWidth: focused ? 1.5 : StyleSheet.hairlineWidth,
+      borderBottomColor: focused ? theme.accent : theme.border,
+      ...fontStyle("regular"),
       fontSize: 16,
+      lineHeight: 22,
     },
   });
 

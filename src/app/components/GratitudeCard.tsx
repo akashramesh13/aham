@@ -1,12 +1,22 @@
 import { GratitudeCardProps } from "@/types/gratitudeCard";
 import { Theme } from "@/types/theme";
+import { fontStyle } from "@/styles/typography";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import { useRef } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput } from "react-native";
+import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
 import useTheme from "../hooks/useTheme";
 import CustomTextInput from "./CustomTextInput";
 import GlassCard from "./GlassCard";
+
+const PROMPTS = [
+  "A small moment that made today better…",
+  "Someone you appreciated today…",
+  "Something peaceful you noticed…",
+  "A quiet win from today…",
+];
 
 export default function GratitudeCard({
   gratitude,
@@ -18,6 +28,7 @@ export default function GratitudeCard({
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
   const addGratitude = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     // Don't create multiple empty rows.
     if (gratitude.at(-1)?.trim() === "") {
       inputRefs.current[gratitude.length - 1]?.focus();
@@ -36,14 +47,19 @@ export default function GratitudeCard({
       <Text style={styles.title}>Gratitude</Text>
 
       {gratitude.map((item, index) => (
-        <View key={index} style={styles.row}>
+        <Animated.View
+          key={index}
+          entering={FadeIn.duration(200)}
+          layout={LinearTransition.springify().damping(20).stiffness(240)}
+          style={styles.row}
+        >
           <CustomTextInput
             ref={(ref) => {
               inputRefs.current[index] = ref;
             }}
             style={styles.input}
             value={item}
-            placeholder="What are you grateful for today?"
+            placeholder={PROMPTS[index % PROMPTS.length]}
             onChangeText={(text) => {
               const next = [...gratitude];
               next[index] = text;
@@ -53,7 +69,7 @@ export default function GratitudeCard({
             onSubmitEditing={() => {
               if (index < gratitude.length - 1) {
                 inputRefs.current[index + 1]?.focus();
-              } else {
+              } else if (item.trim() !== "") {
                 addGratitude();
               }
             }}
@@ -62,21 +78,22 @@ export default function GratitudeCard({
           {gratitude.length > 1 && (
             <Pressable
               style={styles.deleteButton}
+              hitSlop={8}
+              accessibilityLabel="Remove entry"
               onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 const next = gratitude.filter((_, i) => i !== index);
-
-                // Always keep at least one empty field.
                 onChange(next.length === 0 ? [""] : next);
               }}
             >
               <Ionicons
                 name="close-circle"
                 size={20}
-                color={theme.textSecondary}
+                color={theme.textMuted}
               />
             </Pressable>
           )}
-        </View>
+        </Animated.View>
       ))}
 
       <Pressable
@@ -84,7 +101,6 @@ export default function GratitudeCard({
         onPress={addGratitude}
       >
         <Ionicons name="add-circle-outline" size={18} color={theme.accent} />
-
         <Text style={styles.addButtonText}>Add another</Text>
       </Pressable>
     </GlassCard>
@@ -94,23 +110,23 @@ export default function GratitudeCard({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     card: {
-      marginBottom: 20,
+      marginBottom: 16,
     },
 
     title: {
       color: theme.textSecondary,
-      fontSize: 13,
-      fontWeight: "700",
+      ...fontStyle("semibold"),
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1,
       textAlign: "center",
-      marginBottom: 20,
+      marginBottom: 16,
     },
 
     row: {
       flexDirection: "row",
       alignItems: "center",
-      marginBottom: 12,
+      marginBottom: 10,
     },
 
     input: {
@@ -118,31 +134,31 @@ const createStyles = (theme: Theme) =>
     },
 
     deleteButton: {
-      marginLeft: 12,
+      marginLeft: 10,
       padding: 4,
     },
 
     addButton: {
-      marginTop: 8,
+      marginTop: 10,
       alignSelf: "center",
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      paddingHorizontal: 14,
+      paddingHorizontal: 16,
       paddingVertical: 8,
-      borderRadius: 18,
-      backgroundColor: theme.accent + "12",
+      borderRadius: 980,
+      backgroundColor: theme.accentSoft,
     },
 
     addButtonText: {
       marginLeft: 6,
       color: theme.accent,
-      fontSize: 15,
-      fontWeight: "600",
+      ...fontStyle("semibold"),
+      fontSize: 14,
     },
 
     pressed: {
-      opacity: 0.7,
+      opacity: 0.72,
       transform: [{ scale: 0.97 }],
     },
   });

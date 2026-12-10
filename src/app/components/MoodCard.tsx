@@ -1,6 +1,7 @@
 import { moods } from "@/constants/mood";
 import { MoodCardProps } from "@/types/mood";
 import { Theme } from "@/types/theme";
+import { fontStyle } from "@/styles/typography";
 import { StyleSheet, Text, View } from "react-native";
 
 import useTheme from "../hooks/useTheme";
@@ -33,17 +34,18 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     title: {
       color: theme.textSecondary,
-      fontSize: 13,
-      fontWeight: "700",
+      ...fontStyle("semibold"),
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1,
       textAlign: "center",
-      marginBottom: 20,
+      marginBottom: 16,
     },
 
     buttonsRow: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
+      gap: 8,
     },
   });

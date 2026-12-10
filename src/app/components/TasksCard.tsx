@@ -1,7 +1,7 @@
 import { TasksCardProps } from "@/types/tasksCardProps";
 import { StyleSheet, Text } from "react-native";
-
 import { Theme } from "@/types/theme";
+import { fontStyle } from "@/styles/typography";
 import useTheme from "../hooks/useTheme";
 import GlassCard from "./GlassCard";
 import TasksSection from "./TasksSection";
@@ -20,7 +20,7 @@ export default function TasksCard({
       <Text style={styles.title}>Tasks</Text>
 
       <TasksSection
-        title="Today's Tasks"
+        title="Today's intentions"
         value={todayTasks}
         onChange={onTodayTasksChange}
         allowAdd
@@ -28,7 +28,7 @@ export default function TasksCard({
 
       {carriedOverTasks.length > 0 && (
         <TasksSection
-          title="Carried Over"
+          title="Carried over"
           value={carriedOverTasks}
           onChange={onCarriedOverTasksChange}
         />
@@ -45,11 +45,11 @@ const createStyles = (theme: Theme) =>
 
     title: {
       color: theme.textSecondary,
-      fontSize: 13,
-      fontWeight: "700",
+      ...fontStyle("semibold"),
+      fontSize: 12,
       textTransform: "uppercase",
       letterSpacing: 1,
       textAlign: "center",
-      marginBottom: 20,
+      marginBottom: 16,
     },
   });

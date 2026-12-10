@@ -42,3 +42,9 @@ example
 /ios
 /android
 .vercel
+
+# build artifacts & editor settings
+*.aab
+*.apk
+.claude/
+.vscode/

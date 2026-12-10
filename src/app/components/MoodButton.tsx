@@ -1,9 +1,12 @@
 import { MoodButtonProps } from "@/types/moodButton";
 import { Theme } from "@/types/theme";
+import { fontStyle } from "@/styles/typography";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useEffect } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import Animated, {
+  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -20,18 +23,43 @@ export default function MoodButton({
   const { theme } = useTheme();
   const styles = createStyles(theme);
 
-  const scale = useSharedValue(1);
+  const pressScale = useSharedValue(1);
+  const selectScale = useSharedValue(1);
+  const selectProgress = useSharedValue(selected ? 1 : 0);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+  useEffect(() => {
+    selectProgress.value = withTiming(selected ? 1 : 0, { duration: 180 });
+    if (selected) {
+      selectScale.value = withSequence(
+        withSpring(1.12, { damping: 14, stiffness: 320 }),
+        withSpring(1, { damping: 16, stiffness: 260 })
+      );
+    }
+  }, [selected, selectProgress, selectScale]);
+
+  const iconAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pressScale.value * selectScale.value }],
+  }));
+
+  const pillAnimatedStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      selectProgress.value,
+      [0, 1],
+      ["transparent", theme.accentSoft]
+    ),
+    borderColor: interpolateColor(
+      selectProgress.value,
+      [0, 1],
+      ["transparent", theme.accent + "40"]
+    ),
   }));
 
   const handlePressIn = () => {
-    scale.value = withSpring(0.92, { damping: 12, stiffness: 300 });
+    pressScale.value = withSpring(0.92, { damping: 16, stiffness: 360 });
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, { damping: 10, stiffness: 250 });
+    pressScale.value = withSpring(1, { damping: 14, stiffness: 280 });
   };
 
   const handlePress = () => {
@@ -44,44 +72,51 @@ export default function MoodButton({
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={handlePress}
-      style={[styles.button, selected && styles.selected]}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`Mood: ${mood.label}`}
+      style={styles.pressable}
     >
-      <Animated.View style={[styles.iconContainer, animatedStyle]}>
-        <Ionicons
-          name={mood.icon}
-          size={32}
-          color={selected ? theme.accent : theme.textSecondary}
-        />
+      <Animated.View style={[styles.button, pillAnimatedStyle]}>
+        <Animated.View style={[styles.iconContainer, iconAnimatedStyle]}>
+          <Ionicons
+            name={mood.icon}
+            size={30}
+            color={selected ? theme.accent : theme.textSecondary}
+          />
+        </Animated.View>
+        <Text style={[styles.label, selected && styles.labelSelected]}>
+          {mood.label}
+        </Text>
       </Animated.View>
-      <Text style={[styles.label, selected && styles.labelSelected]}>
-        {mood.label}
-      </Text>
     </Pressable>
   );
 }
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
+    pressable: {
+      flex: 1,
+    },
     button: {
       alignItems: "center",
       justifyContent: "center",
-      padding: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 8,
       borderRadius: 16,
-      minWidth: 80,
-    },
-    selected: {
-      backgroundColor: theme.accent + "22",
+      borderWidth: 1,
     },
     iconContainer: {
-      marginBottom: 8,
+      marginBottom: 6,
     },
     label: {
-      fontSize: 12,
+      ...fontStyle("medium"),
+      fontSize: 12.5,
+      textTransform: "capitalize",
       color: theme.textSecondary,
-      fontWeight: "500",
     },
     labelSelected: {
+      ...fontStyle("semibold"),
       color: theme.accent,
-      fontWeight: "700",
     },
   });

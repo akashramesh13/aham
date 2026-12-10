@@ -1,50 +1,58 @@
 import { Theme } from "@/types/theme";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { fontStyle } from "@/styles/typography";
+import * as Haptics from "expo-haptics";
+import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import useTheme from "../hooks/useTheme";
 import { CustomButtonProps } from "@/types/customButton";
 
 export default function CustomButton({
   value,
-  fontFamily = "monospace",
   onPress,
   isLoading,
 }: CustomButtonProps & { onPress?: () => void; isLoading?: boolean }) {
   const { theme } = useTheme();
-
-  const styles = createStyles(theme, fontFamily);
+  const styles = createStyles(theme);
 
   return (
     <Pressable
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.button,
-        {
-          backgroundColor: theme.accent,
-          opacity: pressed || isLoading ? 0.7 : 1,
-        },
+        (pressed || isLoading) && styles.pressed,
       ]}
-      onPress={onPress}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onPress?.();
+      }}
       disabled={isLoading}
     >
-      <Text style={styles.text}>{isLoading ? "Exporting..." : value}</Text>
+      {isLoading ? (
+        <ActivityIndicator size="small" color="#FFFFFF" />
+      ) : (
+        <Text style={styles.text}>{value}</Text>
+      )}
     </Pressable>
   );
 }
-const createStyles = (theme: Theme, fontFamily?: string) =>
+
+const createStyles = (theme: Theme) =>
   StyleSheet.create({
     button: {
-      backgroundColor: theme.text,
-      paddingVertical: 14,
+      backgroundColor: theme.accent,
+      paddingVertical: 13,
       paddingHorizontal: 20,
-      borderRadius: 10,
+      borderRadius: 980,
       alignItems: "center",
+      justifyContent: "center",
+      minHeight: 46,
     },
-    buttonPressed: {
-      opacity: 0.7,
+    pressed: {
+      opacity: 0.8,
+      transform: [{ scale: 0.985 }],
     },
     text: {
-      color: theme.background,
-      fontSize: 18,
-      fontWeight: "600",
-      fontFamily: fontFamily,
+      color: "#FFFFFF",
+      fontSize: 16,
+      ...fontStyle("semibold"),
     },
   });

@@ -6,31 +6,34 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
-  withTiming,
 } from "react-native-reanimated";
 import useTheme from "../hooks/useTheme";
 
 interface CustomSwitchProps {
   value: boolean;
   onValueChange: (value: boolean) => void;
+  disabled?: boolean;
 }
 
-const TRACK_WIDTH = 52;
-const TRACK_HEIGHT = 32;
+const TRACK_WIDTH = 50;
+const TRACK_HEIGHT = 30;
 const THUMB_SIZE = 24;
 const PADDING = (TRACK_HEIGHT - THUMB_SIZE) / 2;
 
-export default function CustomSwitch({ value, onValueChange }: CustomSwitchProps) {
+export default function CustomSwitch({
+  value,
+  onValueChange,
+  disabled = false,
+}: CustomSwitchProps) {
   const { theme } = useTheme();
-  
-  // 0 is OFF, 1 is ON
+
   const progress = useSharedValue(value ? 1 : 0);
 
   useEffect(() => {
     progress.value = withSpring(value ? 1 : 0, {
-      mass: 1,
-      damping: 15,
-      stiffness: 120,
+      mass: 0.9,
+      damping: 18,
+      stiffness: 220,
       overshootClamping: false,
     });
   }, [value, progress]);
@@ -56,28 +59,24 @@ export default function CustomSwitch({ value, onValueChange }: CustomSwitchProps
 
   const thumbStyle = useAnimatedStyle(() => {
     const translateX = progress.value * (TRACK_WIDTH - THUMB_SIZE - PADDING * 2);
-    
-    // In dark mode, white thumb looks best on accent.
-    // In light mode, surface (white) thumb looks best on accent.
-    const backgroundColor = interpolateColor(
-      progress.value,
-      [0, 1],
-      [theme.textSecondary, theme.background] // Gray when off, background/white when on
-    );
 
     return {
       transform: [{ translateX }],
-      backgroundColor,
+      backgroundColor: "#FFFFFF",
     };
   });
 
   return (
     <Pressable
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value, disabled }}
       onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        if (disabled) return;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onValueChange(!value);
       }}
-      style={styles.pressable}
+      style={[styles.pressable, disabled && { opacity: 0.5 }]}
       hitSlop={10}
     >
       <Animated.View style={[styles.track, trackStyle]}>
@@ -96,21 +95,21 @@ const styles = StyleSheet.create({
     width: TRACK_WIDTH,
     height: TRACK_HEIGHT,
     borderRadius: TRACK_HEIGHT / 2,
-    borderWidth: 2,
-    padding: PADDING,
+    borderWidth: 1,
+    padding: PADDING - 1,
     justifyContent: "center",
   },
   thumb: {
     width: THUMB_SIZE,
     height: THUMB_SIZE,
     borderRadius: THUMB_SIZE / 2,
-    shadowColor: "#000",
+    shadowColor: "#000000",
     shadowOffset: {
       width: 0,
-      height: 2,
+      height: 1,
     },
-    shadowOpacity: 0.15,
-    shadowRadius: 3.84,
-    elevation: 5,
+    shadowOpacity: 0.18,
+    shadowRadius: 2.5,
+    elevation: 3,
   },
 });

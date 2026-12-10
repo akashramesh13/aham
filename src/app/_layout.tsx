@@ -11,10 +11,28 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import * as NavigationBar from "expo-navigation-bar";
 import { NotificationService } from "@/backend/services/NotificationService";
-
+import useTheme from "@/app/hooks/useTheme";
 import LaunchScreen from "@/app/components/LaunchScreen";
 
 SplashScreen.preventAutoHideAsync();
+
+function AppShell() {
+  const { resolvedMode } = useTheme();
+
+  return (
+    <>
+      <StatusBar style={resolvedMode === "dark" ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: "transparent" },
+        }}
+      >
+        <Stack.Screen name="index" />
+      </Stack>
+    </>
+  );
+}
 
 export default function RootLayout() {
   const [isReady, setIsReady] = useState(false);
@@ -31,24 +49,23 @@ export default function RootLayout() {
 
   useEffect(() => {
     async function prepareSystem() {
-      // 1. Navigation Bar (Fragile on some Android skins, do not let it crash the boot process)
+      // 1. Navigation Bar (edge-to-edge on Android)
       try {
         if (Platform.OS === "android") {
-          await NavigationBar.setPositionAsync("absolute");
           await NavigationBar.setVisibilityAsync("hidden");
-          await NavigationBar.setBehaviorAsync("overlay-swipe");
         }
       } catch (e) {
         console.log("NavigationBar API not supported on this device:", e);
       }
 
-      // 2. Notifications
+      // 2. Notifications: await initialization and reconcile single-schedule state
       try {
-        NotificationService.init();
+        await NotificationService.init();
+        await NotificationService.reconcileOnLaunch();
       } catch (e) {
         console.log("Notification init failed:", e);
       }
-      
+
       // 3. Launch Screen Toggle
       try {
         const showLaunchAlways = await AsyncStorage.getItem("showLaunchAlways");
@@ -64,15 +81,12 @@ export default function RootLayout() {
       // 4. Database Migrations
       try {
         if (Platform.OS !== "web") {
-          console.log("Running migrations...");
           await migrateDatabase();
-          console.log("✅ DB Ready");
         }
       } catch (e) {
         console.error("Migration failed:", e);
       }
 
-      // 5. Finalize Boot
       setIsReady(true);
     }
 
@@ -104,10 +118,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <KeyboardProvider>
         <ThemeProvider>
-          <StatusBar hidden />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>
-            <Stack.Screen name="index" />
-          </Stack>
+          <AppShell />
         </ThemeProvider>
       </KeyboardProvider>
     </SafeAreaProvider>

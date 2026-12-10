@@ -1,44 +1,52 @@
 import { Theme } from "@/types/theme";
+import { fontStyle } from "@/styles/typography";
 import { StyleSheet, Text, View } from "react-native";
 import useTheme from "../hooks/useTheme";
 import HamburgerMenu from "./HamburgerMenu";
 import { AppHeaderProps } from "@/types/appHeader";
 
-
 const AppHeader = ({ title, showMenu = false }: AppHeaderProps) => {
   const { theme } = useTheme();
   const styles = createStyles(theme);
+
   return (
-    <>
+    <View style={styles.wrapper}>
       <View style={styles.header}>
-        <View style={styles.side}>{showMenu && <HamburgerMenu />}</View>
+        {showMenu ? (
+          <View style={styles.side}>
+            <HamburgerMenu />
+          </View>
+        ) : null}
         <Text style={styles.title}>{title ?? "अहम्"}</Text>
-        <View style={styles.side} />
       </View>
       <View style={styles.lineStyle} />
-    </>
+    </View>
   );
 };
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    title: {
-      color: theme.text,
-      fontFamily: "TitleFont-Bold",
-      fontSize: 40,
-      textTransform: "uppercase",
-    },
-    lineStyle: {
-      alignSelf: "stretch",
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: theme.text,
-      marginTop: 10,
+    wrapper: {
+      paddingHorizontal: 4,
+      marginTop: 12,
+      marginBottom: 4,
     },
     header: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
-      marginTop: 16,
+      gap: 10,
+      paddingBottom: 12,
+    },
+    title: {
+      color: theme.text,
+      ...fontStyle("bold", true),
+      fontSize: 32,
+      letterSpacing: -0.6,
+    },
+    lineStyle: {
+      alignSelf: "stretch",
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: theme.border,
     },
     side: {
       width: 32,

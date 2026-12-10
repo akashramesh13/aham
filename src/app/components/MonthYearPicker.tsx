@@ -1,13 +1,32 @@
 import React, { useState, useEffect } from "react";
-import { Modal, View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
+import {
+  Modal,
+  View,
+  Text,
+  Pressable,
+  StyleSheet,
+  ScrollView,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import useTheme from "../hooks/useTheme";
 import { Theme } from "@/types/theme";
+import { fontStyle } from "@/styles/typography";
 import GlassCard from "./GlassCard";
 
 const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
 interface MonthYearPickerProps {
@@ -17,7 +36,12 @@ interface MonthYearPickerProps {
   onSelect: (date: string) => void;
 }
 
-export default function MonthYearPicker({ visible, onClose, currentDate, onSelect }: MonthYearPickerProps) {
+export default function MonthYearPicker({
+  visible,
+  onClose,
+  currentDate,
+  onSelect,
+}: MonthYearPickerProps) {
   const { theme } = useTheme();
   const styles = createStyles(theme);
 
@@ -41,40 +65,68 @@ export default function MonthYearPicker({ visible, onClose, currentDate, onSelec
   const years = Array.from({ length: 21 }, (_, i) => currentRealYear - 20 + i);
 
   const handleApply = () => {
-    // Prevent selecting future months in current year
-    if (selectedYear === currentRealYear && selectedMonth > currentRealMonth) {
-      setSelectedMonth(currentRealMonth);
+    let targetMonth = selectedMonth;
+    if (selectedYear === currentRealYear && targetMonth > currentRealMonth) {
+      targetMonth = currentRealMonth;
+      setSelectedMonth(targetMonth);
     }
-    const mm = String(selectedMonth + 1).padStart(2, "0");
+    const mm = String(targetMonth + 1).padStart(2, "0");
     onSelect(`${selectedYear}-${mm}-01`);
     onClose();
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable onPress={(e) => e.stopPropagation()}>
           <GlassCard style={styles.modalContent}>
             <View style={styles.header}>
               <Text style={styles.title}>Select Month & Year</Text>
-              <Pressable onPress={onClose} style={styles.closeButton}>
-                <Ionicons name="close" size={24} color={theme.textSecondary} />
+              <Pressable
+                onPress={onClose}
+                style={styles.closeButton}
+                accessibilityLabel="Close picker"
+              >
+                <Ionicons name="close" size={22} color={theme.textSecondary} />
               </Pressable>
             </View>
-            
+
             <View style={styles.pickersContainer}>
-              {/* Month Picker */}
-              <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollColumn}>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={styles.scrollColumn}
+              >
                 {MONTHS.map((m, i) => {
                   const isActive = i === selectedMonth;
-                  const isDisabled = selectedYear === currentRealYear && i > currentRealMonth;
+                  const isDisabled =
+                    selectedYear === currentRealYear && i > currentRealMonth;
                   return (
                     <Pressable
                       key={m}
                       style={[styles.item, isActive && styles.itemActive]}
-                      onPress={() => !isDisabled && setSelectedMonth(i)}
+                      onPress={() => {
+                        if (!isDisabled) {
+                          Haptics.impactAsync(
+                            Haptics.ImpactFeedbackStyle.Light
+                          );
+                          setSelectedMonth(i);
+                        }
+                      }}
                     >
-                      <Text style={[styles.itemText, isActive && styles.itemTextActive, isDisabled && { opacity: 0.2 }]}>{m}</Text>
+                      <Text
+                        style={[
+                          styles.itemText,
+                          isActive && styles.itemTextActive,
+                          isDisabled && { opacity: 0.25 },
+                        ]}
+                      >
+                        {m}
+                      </Text>
                     </Pressable>
                   );
                 })}
@@ -82,24 +134,42 @@ export default function MonthYearPicker({ visible, onClose, currentDate, onSelec
 
               <View style={styles.divider} />
 
-              {/* Year Picker */}
-              <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollColumn}>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                style={styles.scrollColumn}
+              >
                 {years.map((y) => {
                   const isActive = y === selectedYear;
                   return (
                     <Pressable
                       key={y}
                       style={[styles.item, isActive && styles.itemActive]}
-                      onPress={() => setSelectedYear(y)}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        setSelectedYear(y);
+                      }}
                     >
-                      <Text style={[styles.itemText, isActive && styles.itemTextActive]}>{y}</Text>
+                      <Text
+                        style={[
+                          styles.itemText,
+                          isActive && styles.itemTextActive,
+                        ]}
+                      >
+                        {y}
+                      </Text>
                     </Pressable>
                   );
                 })}
               </ScrollView>
             </View>
 
-            <Pressable style={styles.applyButton} onPress={handleApply}>
+            <Pressable
+              style={({ pressed }) => [
+                styles.applyButton,
+                pressed && { opacity: 0.85 },
+              ]}
+              onPress={handleApply}
+            >
               <Text style={styles.applyButtonText}>Apply</Text>
             </Pressable>
           </GlassCard>
@@ -113,7 +183,7 @@ const createStyles = (theme: Theme) =>
   StyleSheet.create({
     overlay: {
       flex: 1,
-      backgroundColor: "rgba(0,0,0,0.5)",
+      backgroundColor: "rgba(0,0,0,0.45)",
       justifyContent: "center",
       alignItems: "center",
       padding: 24,
@@ -121,9 +191,9 @@ const createStyles = (theme: Theme) =>
     modalContent: {
       width: 320,
       maxHeight: 500,
-      backgroundColor: theme.surface,
-      borderRadius: 24,
-      padding: 24,
+      backgroundColor: theme.surfaceElevated,
+      borderRadius: 20,
+      padding: 22,
       alignItems: "center",
     },
     header: {
@@ -131,11 +201,11 @@ const createStyles = (theme: Theme) =>
       justifyContent: "space-between",
       alignItems: "center",
       width: "100%",
-      marginBottom: 20,
+      marginBottom: 16,
     },
     title: {
-      fontSize: 18,
-      fontWeight: "700",
+      fontSize: 17,
+      ...fontStyle("semibold", true),
       color: theme.text,
     },
     closeButton: {
@@ -143,52 +213,50 @@ const createStyles = (theme: Theme) =>
     },
     pickersContainer: {
       flexDirection: "row",
-      height: 300,
+      height: 290,
       width: "100%",
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: theme.border,
-      paddingVertical: 16,
+      paddingVertical: 12,
     },
     scrollColumn: {
       flex: 1,
     },
     divider: {
-      width: 1,
+      width: StyleSheet.hairlineWidth,
       backgroundColor: theme.border,
       marginHorizontal: 8,
     },
     item: {
-      paddingVertical: 12,
+      paddingVertical: 11,
       alignItems: "center",
-      borderRadius: 12,
+      borderRadius: 10,
     },
     itemActive: {
-      backgroundColor: theme.accent + "44",
+      backgroundColor: theme.accentSoft,
     },
     itemText: {
-      fontSize: 16,
-      fontWeight: "500",
-      color: theme.text,
-      opacity: 0.7,
+      fontSize: 15,
+      ...fontStyle("medium"),
+      color: theme.textSecondary,
     },
     itemTextActive: {
       color: theme.accent,
-      opacity: 1,
-      fontWeight: "700",
+      ...fontStyle("semibold"),
     },
     applyButton: {
-      marginTop: 24,
+      marginTop: 18,
       width: "100%",
-      height: 50,
-      borderRadius: 25,
+      height: 46,
+      borderRadius: 980,
       backgroundColor: theme.accent,
       alignItems: "center",
       justifyContent: "center",
     },
     applyButtonText: {
-      color: theme.background,
+      color: "#FFFFFF",
       fontSize: 16,
-      fontWeight: "700",
+      ...fontStyle("semibold"),
     },
   });
