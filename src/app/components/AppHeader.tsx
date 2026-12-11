@@ -2,21 +2,15 @@ import { Theme } from "@/types/theme";
 import { fontStyle } from "@/styles/typography";
 import { StyleSheet, Text, View } from "react-native";
 import useTheme from "../hooks/useTheme";
-import HamburgerMenu from "./HamburgerMenu";
 import { AppHeaderProps } from "@/types/appHeader";
 
-const AppHeader = ({ title, showMenu = false }: AppHeaderProps) => {
+const AppHeader = ({ title }: AppHeaderProps) => {
   const { theme } = useTheme();
   const styles = createStyles(theme);
 
   return (
     <View style={styles.wrapper}>
       <View style={styles.header}>
-        {showMenu ? (
-          <View style={styles.side}>
-            <HamburgerMenu />
-          </View>
-        ) : null}
         <Text style={styles.title}>{title ?? "अहम्"}</Text>
       </View>
       <View style={styles.lineStyle} />
@@ -34,7 +28,6 @@ const createStyles = (theme: Theme) =>
     header: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
       paddingBottom: 12,
     },
     title: {
@@ -47,10 +40,6 @@ const createStyles = (theme: Theme) =>
       alignSelf: "stretch",
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: theme.border,
-    },
-    side: {
-      width: 32,
-      alignItems: "center",
     },
   });
 
