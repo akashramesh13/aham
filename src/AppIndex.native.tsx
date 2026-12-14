@@ -1,7 +1,7 @@
-import React, { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import { View, StyleSheet, Platform, KeyboardAvoidingView } from "react-native";
 import PagerView from "react-native-pager-view";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 
 import HomeView from "./app/components/views/HomeView";
 import CalendarView from "./app/components/views/CalendarView";
@@ -13,7 +13,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function AppIndex() {
   const { theme } = useTheme();
-  const router = useRouter();
   const params = useLocalSearchParams();
   const pagerRef = useRef<PagerView>(null);
   

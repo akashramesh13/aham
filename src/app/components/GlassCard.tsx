@@ -2,16 +2,7 @@ import { StyleSheet, View, ViewProps } from "react-native";
 import useTheme from "../hooks/useTheme";
 import { Theme } from "@/types/theme";
 
-interface GlassCardProps extends ViewProps {
-  intensity?: number;
-}
-
-export default function GlassCard({
-  children,
-  style,
-  intensity: _intensity,
-  ...rest
-}: GlassCardProps) {
+export default function GlassCard({ children, style, ...rest }: ViewProps) {
   const { theme } = useTheme();
   const styles = createStyles(theme);
 
