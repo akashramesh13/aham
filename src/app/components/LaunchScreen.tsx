@@ -2,8 +2,14 @@ import * as SplashScreen from "expo-splash-screen";
 import LottieView from "lottie-react-native";
 import { useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
+import useTheme from "../hooks/useTheme";
+
+const darkAnimation = require("../../../assets/lottie/aham-dark.json");
+const lightAnimation = require("../../../assets/lottie/aham-light.json");
 
 export default function LaunchScreen({ onFinish }: { onFinish: () => void }) {
+  const { resolvedMode } = useTheme();
+  const isDark = resolvedMode === "dark";
   const animationRef = useRef<any>(null);
   const isWeb = Platform.OS === "web";
   const [isAnimationLayoutReady, setIsAnimationLayoutReady] = useState(isWeb);
@@ -14,25 +20,14 @@ export default function LaunchScreen({ onFinish }: { onFinish: () => void }) {
       return;
     }
 
-    // Capture the layout setup offscreen
     requestAnimationFrame(() => {
       setTimeout(() => {
         setIsAnimationLayoutReady(true);
-
-        // Explicitly force the animation engine to stick on frame 0
-        // so it cannot progress or skip ahead while hidden
         animationRef.current?.pause();
-
-        // Hide the splash screen now
         SplashScreen.hideAsync();
 
-        // Wait 350ms for the native Android/iOS splash screen fade-out animation
-        // to completely finish before starting frame 1 of our Lottie animation
         setTimeout(() => {
           animationRef.current?.play();
-          
-          // Fallback: onAnimationFinish often fails to fire on Android when using pause/play
-          // The animation is ~4.25s long (255 frames @ 60fps), so we force-finish after 4.5s
           setTimeout(() => {
             onFinish();
           }, 4500);
@@ -42,11 +37,16 @@ export default function LaunchScreen({ onFinish }: { onFinish: () => void }) {
   };
 
   return (
-    <View style={styles.container}>
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: isDark ? "#000000" : "#FFFFFF" },
+      ]}
+    >
       <LottieView
         ref={animationRef}
-        source={require("../../../assets/lottie/aham.json")}
-        autoPlay={isWeb} // Web doesn't have native splash screen fade lag
+        source={isDark ? darkAnimation : lightAnimation}
+        autoPlay={isWeb}
         loop={false}
         style={[styles.animation, { opacity: isAnimationLayoutReady ? 1 : 0 }]}
         renderMode="HARDWARE"
@@ -66,7 +66,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    backgroundColor: "#000000",
   },
   animation: {
     width: "100%",

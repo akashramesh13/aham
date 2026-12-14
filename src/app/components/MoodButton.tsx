@@ -20,8 +20,13 @@ export default function MoodButton({
   selected,
   onPress,
 }: MoodButtonProps) {
-  const { theme } = useTheme();
+  const { theme, resolvedMode } = useTheme();
+  const isDark = resolvedMode === "dark";
   const styles = createStyles(theme);
+
+  const activeBorder = isDark
+    ? "rgba(10, 132, 255, 0.35)"
+    : "rgba(0, 113, 227, 0.3)";
 
   const pressScale = useSharedValue(1);
   const selectScale = useSharedValue(1);
@@ -50,7 +55,7 @@ export default function MoodButton({
     borderColor: interpolateColor(
       selectProgress.value,
       [0, 1],
-      ["transparent", theme.accent + "40"]
+      ["transparent", activeBorder]
     ),
   }));
 

@@ -1,17 +1,21 @@
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import AppHeader from "../AppHeader";
 import AmbientBackground from "../AmbientBackground";
 import TodayOverview from "../TodayOverview";
 import useTheme from "../../hooks/useTheme";
 import { Theme } from "@/types/theme";
-import { StyleSheet, View } from "react-native";
+import { SaveState } from "@/types/appHeader";
+import { Platform, StyleSheet, View } from "react-native";
 import { useState } from "react";
 
 export default function HomeScreen() {
   const { theme } = useTheme();
-  const styles = createStyles(theme);
+  const insets = useSafeAreaInsets();
+  const bottomClearance = Math.max(insets.bottom, 16) + 96;
+  const styles = createStyles(theme, bottomClearance);
   const [isEditingPast, setIsEditingPast] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>("idle");
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -22,10 +26,11 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.inner}>
-          <AppHeader title="अहम्" />
+          <AppHeader title="अहम्" saveState={saveState} />
           <TodayOverview
             isEditingPast={isEditingPast}
             setIsEditingPast={setIsEditingPast}
+            onSaveStateChange={setSaveState}
           />
         </View>
       </KeyboardAwareScrollView>
@@ -33,7 +38,7 @@ export default function HomeScreen() {
   );
 }
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, bottomClearance: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
@@ -42,7 +47,10 @@ const createStyles = (theme: Theme) =>
     scrollContent: {
       paddingHorizontal: 16,
       paddingTop: 8,
-      paddingBottom: 110,
+      paddingBottom:
+        Platform.OS === "web"
+          ? ("calc(96px + env(safe-area-inset-bottom))" as any)
+          : bottomClearance,
       alignItems: "center",
     },
     inner: {

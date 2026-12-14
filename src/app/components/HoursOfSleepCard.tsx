@@ -24,8 +24,9 @@ function formatHours(val: number | null): string {
 }
 
 const HoursOfSleepCard = ({ value, onChange }: HoursOfSleepCardProps) => {
-  const { theme } = useTheme();
-  const styles = createStyles(theme);
+  const { theme, resolvedMode } = useTheme();
+  const isDark = resolvedMode === "dark";
+  const styles = createStyles(theme, isDark);
   const [trailingDotFor, setTrailingDotFor] = useState<number | null>(null);
 
   const displayHours =
@@ -152,7 +153,7 @@ const HoursOfSleepCard = ({ value, onChange }: HoursOfSleepCardProps) => {
   );
 };
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, isDark: boolean) =>
   StyleSheet.create({
     topRow: {
       flexDirection: "row",
@@ -228,8 +229,10 @@ const createStyles = (theme: Theme) =>
     },
 
     presetChipActive: {
-      backgroundColor: theme.accent,
-      borderColor: theme.accent,
+      backgroundColor: theme.accentSoft,
+      borderColor: isDark
+        ? "rgba(10, 132, 255, 0.35)"
+        : "rgba(0, 113, 227, 0.3)",
     },
 
     presetText: {
@@ -241,7 +244,7 @@ const createStyles = (theme: Theme) =>
 
     presetTextActive: {
       ...fontStyle("semibold"),
-      color: "#FFFFFF",
+      color: theme.accent,
     },
 
     pressed: {

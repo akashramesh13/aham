@@ -103,22 +103,20 @@ export default function RootLayout() {
     return null;
   }
 
-  if (showLaunch) {
-    return (
-      <LaunchScreen
-        onFinish={async () => {
-          await AsyncStorage.setItem("hasSeenLaunch", "true");
-          setShowLaunch(false);
-        }}
-      />
-    );
-  }
-
   return (
     <SafeAreaProvider>
       <KeyboardProvider>
         <ThemeProvider>
-          <AppShell />
+          {showLaunch ? (
+            <LaunchScreen
+              onFinish={async () => {
+                await AsyncStorage.setItem("hasSeenLaunch", "true");
+                setShowLaunch(false);
+              }}
+            />
+          ) : (
+            <AppShell />
+          )}
         </ThemeProvider>
       </KeyboardProvider>
     </SafeAreaProvider>

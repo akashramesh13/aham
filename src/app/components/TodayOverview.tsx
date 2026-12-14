@@ -1,5 +1,6 @@
 import { JournalService } from "@/backend/services/JournalService";
 import { JournalEntry } from "@/types/journal";
+import { SaveState } from "@/types/appHeader";
 import { Task } from "@/types/tasks";
 import { Theme } from "@/types/theme";
 import { fontStyle } from "@/styles/typography";
@@ -76,9 +77,11 @@ const formatDate = (date: string) =>
 export default function TodayOverview({
   isEditingPast,
   setIsEditingPast,
+  onSaveStateChange,
 }: {
   isEditingPast?: boolean;
   setIsEditingPast?: (v: boolean) => void;
+  onSaveStateChange?: (state: SaveState) => void;
 } = {}) {
   const { theme } = useTheme();
   const styles = createStyles(theme);
@@ -97,8 +100,12 @@ export default function TodayOverview({
   }, [date]);
 
   const [dirty, setDirty] = useState(false);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const [saveState, setSaveState] = useState<SaveState>("idle");
   const [loadingDay, setLoadingDay] = useState(false);
+
+  useEffect(() => {
+    onSaveStateChange?.(saveState);
+  }, [saveState, onSaveStateChange]);
   const [entry, setEntry] = useState<JournalEntry>(emptyEntry(today));
   const [tasks, setTasks] = useState<Task[]>(emptyTasks(today));
   const [carriedOverTasks, setCarriedOverTasks] = useState<Task[]>([]);
@@ -278,21 +285,7 @@ export default function TodayOverview({
           }
           accessibilityLabel="Open calendar"
         >
-          <View style={styles.statusRow}>
-            <Text style={styles.title}>Journal</Text>
-            {saveState !== "idle" && (
-              <View style={styles.saveBadge}>
-                <Ionicons
-                  name={saveState === "saving" ? "sync" : "checkmark-circle"}
-                  size={12}
-                  color={saveState === "saved" ? theme.success : theme.textMuted}
-                />
-                <Text style={styles.saveBadgeText}>
-                  {saveState === "saving" ? "Saving" : "Saved"}
-                </Text>
-              </View>
-            )}
-          </View>
+          <Text style={styles.title}>Journal</Text>
 
           <Text style={styles.weekday}>
             {selectedDate === today ? "Today" : formatWeekday(selectedDate)}
@@ -449,27 +442,6 @@ const createStyles = (theme: Theme) =>
     right: {
       width: 56,
       alignItems: "flex-end",
-    },
-    statusRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-    },
-    saveBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 3,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: 980,
-      backgroundColor: theme.surface,
-      borderWidth: 1,
-      borderColor: theme.border,
-    },
-    saveBadgeText: {
-      ...fontStyle("medium"),
-      fontSize: 11,
-      color: theme.textSecondary,
     },
     iconButton: {
       width: 40,

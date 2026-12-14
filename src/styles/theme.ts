@@ -4,8 +4,8 @@ export type { Theme, ThemeMode };
 
 export const lightTheme: Theme = {
   background: "#FFFFFF",
-  surface: "#F8F9FA",
-  surface2: "#F2F2F7",
+  surface: "#F5F5F7",
+  surface2: "#EBEBF0",
   surfaceElevated: "#FFFFFF",
 
   text: "#1D1D1F",
@@ -14,9 +14,9 @@ export const lightTheme: Theme = {
 
   border: "#E5E7EB",
 
-  accent: "#007AFF",
-  accentSoft: "rgba(0, 122, 255, 0.12)",
-  heroAccent: "#007AFF",
+  accent: "#0071E3",
+  accentSoft: "rgba(0, 113, 227, 0.12)",
+  heroAccent: "#0071E3",
 
   today: "#E8F2FF",
 
@@ -37,7 +37,7 @@ export const darkTheme: Theme = {
   border: "rgba(84, 84, 88, 0.55)",
 
   accent: "#0A84FF",
-  accentSoft: "rgba(10, 132, 255, 0.20)",
+  accentSoft: "rgba(10, 132, 255, 0.16)",
   heroAccent: "#0A84FF",
 
   today: "#142942",

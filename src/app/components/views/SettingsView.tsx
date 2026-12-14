@@ -1,16 +1,20 @@
-import { Theme } from "@/types/theme";
+import { Theme, ThemeMode } from "@/types/theme";
 import { fontStyle } from "@/styles/typography";
+import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
+import Constants from "expo-constants";
 import {
   documentDirectory,
   EncodingType,
   writeAsStringAsync,
 } from "expo-file-system/legacy";
+import * as Haptics from "expo-haptics";
 import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -18,17 +22,21 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { JournalService } from "@/backend/services/JournalService";
+import { DailyJournal, JournalService } from "@/backend/services/JournalService";
 import { NotificationService } from "@/backend/services/NotificationService";
 import AmbientBackground from "../AmbientBackground";
 import AppHeader from "../AppHeader";
-import CustomButton from "../CustomButton";
-import GlassCard from "../GlassCard";
-import RadioList from "../RadioList";
 import CustomSwitch from "../CustomSwitch";
+import GlassCard from "../GlassCard";
 import useTheme from "../../hooks/useTheme";
+
+const THEME_SEGMENTS: { value: ThemeMode; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
 
 function downloadDailyReminderICS(hour: number, minute: number) {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
@@ -71,10 +79,46 @@ function downloadDailyReminderICS(hour: number, minute: number) {
   URL.revokeObjectURL(url);
 }
 
+function formatJournalAsMarkdown(rawJson: string): string {
+  const parsed = JSON.parse(rawJson) as Record<string, DailyJournal>;
+  const dates = Object.keys(parsed).sort((a, b) => b.localeCompare(a));
+  if (dates.length === 0) {
+    return "# Aham Journal Export\n\nNo journal entries recorded.\n";
+  }
+
+  const lines: string[] = ["# Aham Journal Export", ""];
+  for (const date of dates) {
+    const { entry, tasks } = parsed[date];
+    lines.push(`## ${date}`);
+    if (entry.mood) lines.push(`- **Mood:** ${entry.mood}`);
+    if ((entry.hoursOfSleep ?? 0) > 0) {
+      lines.push(`- **Sleep:** ${entry.hoursOfSleep} hrs`);
+    }
+    const reflections = entry.gratitude.map((g) => g.trim()).filter(Boolean);
+    if (reflections.length > 0) {
+      lines.push("", "### Reflection");
+      reflections.forEach((item) => lines.push(`- ${item}`));
+    }
+    const validTasks = tasks.filter((t) => t.title.trim().length > 0);
+    if (validTasks.length > 0) {
+      lines.push("", "### Tasks");
+      validTasks.forEach((t) =>
+        lines.push(`- [${t.completed ? "x" : " "}] ${t.title.trim()}`)
+      );
+    }
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
 export default function Settings() {
   const { mode, resolvedMode, setTheme, theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const bottomClearance = Math.max(insets.bottom, 16) + 96;
+  const styles = createStyles(theme, bottomClearance);
 
   const [isExporting, setIsExporting] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [isUpdatingReminder, setIsUpdatingReminder] = useState(false);
   const [reminderTime, setReminderTime] = useState(() => {
@@ -86,6 +130,7 @@ export default function Settings() {
   const [showLaunchAlways, setShowLaunchAlways] = useState(true);
 
   const scheduleDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const appVersion = Constants.expoConfig?.version ?? "1.0.0";
 
   useEffect(() => {
     const loadSettings = async () => {
@@ -180,37 +225,36 @@ export default function Settings() {
       if (scheduleDebounceRef.current) {
         clearTimeout(scheduleDebounceRef.current);
       }
-      // Debounce wheel ticks on iOS so OS notifications aren't scheduled repeatedly
       scheduleDebounceRef.current = setTimeout(() => {
         NotificationService.scheduleDailyReminder(h, m);
       }, 450);
     }
   };
 
-  const styles = createStyles(theme);
-
-  const handleExport = async () => {
+  const handleExport = async (format: "json" | "md") => {
+    setExportModalOpen(false);
     try {
       setIsExporting(true);
-      const data = await JournalService.exportAllData();
+      const rawJson = await JournalService.exportAllData();
+      const payload =
+        format === "md" ? formatJournalAsMarkdown(rawJson) : rawJson;
+      const mimeType =
+        format === "md" ? "text/markdown;charset=utf-8" : "application/json";
+      const ext = format === "md" ? "md" : "json";
 
       if (Platform.OS === "web") {
-        const blob = new Blob([data], {
-          type: "application/json",
-        });
-
+        const blob = new Blob([payload], { type: mimeType });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `aham_export_${new Date().toISOString().slice(0, 10)}.json`;
-
+        a.download = `aham_export_${new Date().toISOString().slice(0, 10)}.${ext}`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       } else {
-        const fileUri = `${documentDirectory}aham_export.json`;
-        await writeAsStringAsync(fileUri, data, {
+        const fileUri = `${documentDirectory}aham_export.${ext}`;
+        await writeAsStringAsync(fileUri, payload, {
           encoding: EncodingType.UTF8,
         });
         await Sharing.shareAsync(fileUri);
@@ -238,27 +282,49 @@ export default function Settings() {
         <View style={styles.inner}>
           <AppHeader title="Settings" />
 
+          {/* APPEARANCE */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Appearance</Text>
-            <GlassCard style={styles.card}>
-              <RadioList
-                value={mode}
-                onChange={setTheme}
-                options={[
-                  { value: "system", label: "Match System" },
-                  { value: "light", label: "Light" },
-                  { value: "dark", label: "Dark" },
-                ]}
-              />
-
-              <View style={[styles.row, styles.rowBorderTop]}>
-                <View style={styles.labelGroup}>
-                  <Text style={styles.label}>Intro Animation</Text>
-                  <Text style={styles.subLabel}>
-                    Play breathing mark when opening Aham
-                  </Text>
+            <Text style={styles.sectionTitle}>APPEARANCE</Text>
+            <GlassCard style={styles.groupedCard}>
+              <View style={styles.row}>
+                <Text style={styles.label}>Theme</Text>
+                <View style={styles.segmentedControl}>
+                  {THEME_SEGMENTS.map((segment) => {
+                    const active = mode === segment.value;
+                    return (
+                      <Pressable
+                        key={segment.value}
+                        onPress={() => {
+                          if (!active) {
+                            Haptics.selectionAsync();
+                            setTheme(segment.value);
+                          }
+                        }}
+                        style={[
+                          styles.segmentItem,
+                          active && styles.segmentItemActive,
+                        ]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text
+                          style={[
+                            styles.segmentText,
+                            active && styles.segmentTextActive,
+                          ]}
+                        >
+                          {segment.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
+              </View>
 
+              <View style={styles.insetDivider} />
+
+              <View style={styles.row}>
+                <Text style={styles.label}>Intro Animation</Text>
                 <CustomSwitch
                   value={showLaunchAlways}
                   onValueChange={toggleLaunchAlways}
@@ -267,30 +333,31 @@ export default function Settings() {
             </GlassCard>
           </View>
 
+          {/* REMINDERS */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Reminders</Text>
-            <GlassCard style={styles.card}>
+            <Text style={styles.sectionTitle}>REMINDERS</Text>
+            <GlassCard style={styles.groupedCard}>
               {Platform.OS === "web" ? (
-                <View style={styles.webReminderBlock}>
-                  <Text style={styles.description}>
-                    Add a recurring 8:00 PM calendar alert on iPhone, iPad, or
-                    Mac—no account or server required.
-                  </Text>
-                  <CustomButton
-                    value="Add Daily Calendar Reminder"
-                    onPress={() => downloadDailyReminderICS(20, 0)}
-                  />
-                </View>
+                <Pressable
+                  onPress={() => downloadDailyReminderICS(20, 0)}
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Download daily calendar reminder"
+                >
+                  <Text style={styles.label}>Daily Reminder</Text>
+                  <View style={styles.valueWithChevron}>
+                    <Text style={styles.mutedValue}>8:00 PM (.ics)</Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={17}
+                      color={theme.textMuted}
+                    />
+                  </View>
+                </Pressable>
               ) : (
                 <>
                   <View style={styles.row}>
-                    <View style={styles.labelGroup}>
-                      <Text style={styles.label}>Daily Journal Reminder</Text>
-                      <Text style={styles.subLabel}>
-                        One gentle nudge each day
-                      </Text>
-                    </View>
-
+                    <Text style={styles.label}>Daily Reminder</Text>
                     <CustomSwitch
                       value={reminderEnabled}
                       onValueChange={toggleReminder}
@@ -299,71 +366,170 @@ export default function Settings() {
                   </View>
 
                   {reminderEnabled && (
-                    <View style={[styles.row, styles.rowBorderTop]}>
-                      <Text style={styles.label}>Reminder Time</Text>
+                    <>
+                      <View style={styles.insetDivider} />
+                      <View style={styles.row}>
+                        <Text style={styles.label}>Reminder Time</Text>
 
-                      {Platform.OS === "ios" ? (
-                        <DateTimePicker
-                          value={reminderTime}
-                          mode="time"
-                          display="default"
-                          onChange={onChangeTime}
-                          themeVariant={resolvedMode === "dark" ? "dark" : "light"}
-                        />
-                      ) : (
-                        <Pressable
-                          onPress={() => setShowPicker(true)}
-                          style={({ pressed }) => [
-                            styles.timeButton,
-                            pressed && { opacity: 0.75 },
-                          ]}
-                        >
-                          <Text style={styles.timeText}>
-                            {reminderTime.toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </Text>
-                        </Pressable>
-                      )}
+                        {Platform.OS === "ios" ? (
+                          <DateTimePicker
+                            value={reminderTime}
+                            mode="time"
+                            display="default"
+                            onChange={onChangeTime}
+                            themeVariant={
+                              resolvedMode === "dark" ? "dark" : "light"
+                            }
+                          />
+                        ) : (
+                          <Pressable
+                            onPress={() => setShowPicker(true)}
+                            style={({ pressed }) => [
+                              styles.timeButton,
+                              pressed && { opacity: 0.75 },
+                            ]}
+                          >
+                            <Text style={styles.timeText}>
+                              {reminderTime.toLocaleTimeString([], {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </Text>
+                          </Pressable>
+                        )}
 
-                      {Platform.OS === "android" && showPicker && (
-                        <DateTimePicker
-                          value={reminderTime}
-                          mode="time"
-                          is24Hour={false}
-                          display="default"
-                          onChange={onChangeTime}
-                        />
-                      )}
-                    </View>
+                        {Platform.OS === "android" && showPicker && (
+                          <DateTimePicker
+                            value={reminderTime}
+                            mode="time"
+                            is24Hour={false}
+                            display="default"
+                            onChange={onChangeTime}
+                          />
+                        )}
+                      </View>
+                    </>
                   )}
                 </>
               )}
             </GlassCard>
           </View>
 
+          {/* DATA & PRIVACY */}
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Your Data</Text>
-            <GlassCard style={styles.card}>
-              <Text style={styles.description}>
-                Everything you write stays privately on this device. Export a
-                JSON copy anytime.
-              </Text>
-              <CustomButton
-                value="Export Journal to JSON"
-                onPress={handleExport}
-                isLoading={isExporting}
-              />
+            <Text style={styles.sectionTitle}>DATA & PRIVACY</Text>
+            <GlassCard style={styles.groupedCard}>
+              <View style={styles.row}>
+                <Text style={styles.label}>Storage</Text>
+                <Text style={styles.mutedValue}>SQLite · On-Device Only</Text>
+              </View>
+
+              <View style={styles.insetDivider} />
+
+              <Pressable
+                onPress={() => setExportModalOpen(true)}
+                disabled={isExporting}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Export journal entries"
+              >
+                <Text style={styles.label}>Export Journal</Text>
+                <View style={styles.valueWithChevron}>
+                  <Text style={styles.mutedValue}>
+                    {isExporting ? "Preparing…" : "JSON / Markdown"}
+                  </Text>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={17}
+                    color={theme.textMuted}
+                  />
+                </View>
+              </Pressable>
+            </GlassCard>
+          </View>
+
+          {/* ABOUT */}
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>ABOUT</Text>
+            <GlassCard style={styles.groupedCard}>
+              <View style={styles.row}>
+                <Text style={styles.label}>Version</Text>
+                <Text style={[styles.mutedValue, styles.tabularNums]}>
+                  {appVersion}
+                </Text>
+              </View>
+
+              <View style={styles.insetDivider} />
+
+              <View style={styles.row}>
+                <Text style={styles.label}>Offline Guarantee</Text>
+                <Text style={styles.mutedValue}>Zero network permissions</Text>
+              </View>
             </GlassCard>
           </View>
         </View>
       </ScrollView>
+
+      <Modal
+        visible={exportModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setExportModalOpen(false)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setExportModalOpen(false)}
+        >
+          <Pressable
+            style={styles.modalSheet}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalCard}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Export Journal</Text>
+                <Text style={styles.modalSubtitle}>
+                  Choose a format for your local backup
+                </Text>
+              </View>
+              <View style={styles.modalDivider} />
+              <Pressable
+                onPress={() => handleExport("json")}
+                style={({ pressed }) => [
+                  styles.modalAction,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.modalActionText}>Export as JSON</Text>
+              </Pressable>
+              <View style={styles.modalDivider} />
+              <Pressable
+                onPress={() => handleExport("md")}
+                style={({ pressed }) => [
+                  styles.modalAction,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.modalActionText}>Export as Markdown</Text>
+              </Pressable>
+            </View>
+
+            <Pressable
+              onPress={() => setExportModalOpen(false)}
+              style={({ pressed }) => [
+                styles.modalCancel,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.modalCancelText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, bottomClearance: number) =>
   StyleSheet.create({
     container: {
       flex: 1,
@@ -373,7 +539,10 @@ const createStyles = (theme: Theme) =>
     content: {
       paddingHorizontal: 16,
       paddingTop: 8,
-      paddingBottom: 130,
+      paddingBottom:
+        Platform.OS === "web"
+          ? ("calc(96px + env(safe-area-inset-bottom))" as any)
+          : bottomClearance,
       alignItems: "center",
     },
 
@@ -383,41 +552,38 @@ const createStyles = (theme: Theme) =>
     },
 
     section: {
-      marginTop: 22,
+      marginTop: 24,
     },
 
     sectionTitle: {
-      color: theme.textSecondary,
+      color: theme.textMuted,
       ...fontStyle("semibold"),
-      fontSize: 12,
+      fontSize: 12.5,
       textTransform: "uppercase",
-      letterSpacing: 1,
+      letterSpacing: 0.7,
       marginBottom: 8,
-      marginLeft: 8,
+      marginLeft: 12,
     },
 
-    card: {
-      paddingVertical: 14,
-      paddingHorizontal: 16,
+    groupedCard: {
+      paddingVertical: 0,
+      paddingHorizontal: 0,
     },
 
     row: {
+      minHeight: 50,
+      paddingHorizontal: 18,
+      paddingVertical: 10,
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      paddingVertical: 10,
+      gap: 12,
     },
 
-    rowBorderTop: {
-      marginTop: 6,
-      paddingTop: 14,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.border,
-    },
-
-    labelGroup: {
-      flex: 1,
-      marginRight: 16,
+    insetDivider: {
+      height: 1,
+      backgroundColor: theme.border,
+      marginLeft: 18,
     },
 
     label: {
@@ -426,23 +592,55 @@ const createStyles = (theme: Theme) =>
       fontSize: 16,
     },
 
-    subLabel: {
+    mutedValue: {
       color: theme.textMuted,
       ...fontStyle("regular"),
+      fontSize: 14.5,
+      textAlign: "right",
+    },
+
+    tabularNums: {
+      fontVariant: ["tabular-nums"],
+    },
+
+    valueWithChevron: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      flexShrink: 1,
+    },
+
+    segmentedControl: {
+      flexDirection: "row",
+      backgroundColor: theme.surface2,
+      borderRadius: 10,
+      padding: 3,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+
+    segmentItem: {
+      paddingHorizontal: 11,
+      paddingVertical: 6,
+      borderRadius: 7,
+      minHeight: 32,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+
+    segmentItemActive: {
+      backgroundColor: theme.surfaceElevated,
+    },
+
+    segmentText: {
+      ...fontStyle("medium"),
       fontSize: 13,
-      marginTop: 2,
-    },
-
-    description: {
       color: theme.textSecondary,
-      ...fontStyle("regular"),
-      fontSize: 14,
-      lineHeight: 20,
-      marginBottom: 14,
     },
 
-    webReminderBlock: {
-      paddingVertical: 4,
+    segmentTextActive: {
+      ...fontStyle("semibold"),
+      color: theme.text,
     },
 
     timeButton: {
@@ -457,5 +655,85 @@ const createStyles = (theme: Theme) =>
       ...fontStyle("semibold"),
       fontVariant: ["tabular-nums"],
       fontSize: 15,
+    },
+
+    pressed: {
+      opacity: 0.7,
+    },
+
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: "rgba(0, 0, 0, 0.4)",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 20,
+    },
+
+    modalSheet: {
+      width: "100%",
+      maxWidth: 340,
+      alignItems: "stretch",
+    },
+
+    modalHeader: {
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+    },
+
+    modalTitle: {
+      color: theme.text,
+      ...fontStyle("semibold", true),
+      fontSize: 16,
+      textAlign: "center",
+      marginBottom: 3,
+    },
+
+    modalSubtitle: {
+      color: theme.textSecondary,
+      ...fontStyle("regular"),
+      fontSize: 13,
+      textAlign: "center",
+    },
+
+    modalCard: {
+      backgroundColor: theme.surfaceElevated,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.border,
+      overflow: "hidden",
+    },
+
+    modalAction: {
+      minHeight: 50,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+
+    modalActionText: {
+      color: theme.accent,
+      ...fontStyle("medium"),
+      fontSize: 16,
+    },
+
+    modalDivider: {
+      height: 1,
+      backgroundColor: theme.border,
+    },
+
+    modalCancel: {
+      marginTop: 10,
+      minHeight: 50,
+      backgroundColor: theme.surfaceElevated,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.border,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+
+    modalCancelText: {
+      color: theme.text,
+      ...fontStyle("semibold"),
+      fontSize: 16,
     },
   });
