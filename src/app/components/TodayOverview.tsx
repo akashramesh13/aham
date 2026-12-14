@@ -366,41 +366,39 @@ export default function TodayOverview({
         pointerEvents={isReadOnly ? "none" : "auto"}
         style={[{ opacity: isReadOnly ? 0.72 : 1 }, contentAnimatedStyle]}
       >
-        <Text style={styles.sectionTitle}>Daily Check-in</Text>
+        <Text style={styles.sectionTitle}>Mood</Text>
 
         <Animated.View entering={FadeInDown.delay(40).duration(320)}>
-          <View style={styles.topRow}>
-            <View style={styles.gridCol}>
-              <MoodCard
-                value={entry.mood}
-                onChange={(mood) => {
-                  setDirty(true);
-                  setEntry((prev) => ({
-                    ...prev,
-                    mood,
-                  }));
-                }}
-              />
-            </View>
+          <MoodCard
+            value={entry.mood}
+            onChange={(mood) => {
+              setDirty(true);
+              setEntry((prev) => ({
+                ...prev,
+                mood,
+              }));
+            }}
+          />
+        </Animated.View>
 
-            <View style={styles.gridCol}>
-              <HoursOfSleepCard
-                value={entry.hoursOfSleep}
-                onChange={(hoursOfSleep) => {
-                  setDirty(true);
-                  setEntry((prev) => ({
-                    ...prev,
-                    hoursOfSleep,
-                  }));
-                }}
-              />
-            </View>
-          </View>
+        <Text style={styles.sectionTitle}>Sleep</Text>
+
+        <Animated.View entering={FadeInDown.delay(80).duration(320)}>
+          <HoursOfSleepCard
+            value={entry.hoursOfSleep}
+            onChange={(hoursOfSleep) => {
+              setDirty(true);
+              setEntry((prev) => ({
+                ...prev,
+                hoursOfSleep,
+              }));
+            }}
+          />
         </Animated.View>
 
         <Text style={styles.sectionTitle}>Reflection</Text>
 
-        <Animated.View entering={FadeInDown.delay(100).duration(320)}>
+        <Animated.View entering={FadeInDown.delay(120).duration(320)}>
           <GratitudeCard
             gratitude={entry.gratitude}
             onChange={(gratitude) => {
@@ -415,7 +413,7 @@ export default function TodayOverview({
 
         <Text style={styles.sectionTitle}>Tasks</Text>
 
-        <Animated.View entering={FadeInDown.delay(150).duration(320)}>
+        <Animated.View entering={FadeInDown.delay(160).duration(320)}>
           <TasksCard
             todayTasks={tasks}
             onTodayTasksChange={(nextTasks) => {
@@ -580,18 +578,12 @@ const createStyles = (theme: Theme) =>
     },
     sectionTitle: {
       color: theme.text,
-      ...fontStyle("semibold", true),
-      fontSize: 20,
+      ...fontStyle("bold", true),
+      fontSize: 21,
       marginTop: 24,
-      marginBottom: 12,
-      marginLeft: 4,
+      marginBottom: 10,
+      marginLeft: 2,
       letterSpacing: -0.4,
-    },
-    topRow: {
-      flexDirection: "column",
-      gap: 14,
-    },
-    gridCol: {
-      flex: 1,
+      textAlign: "left",
     },
   });

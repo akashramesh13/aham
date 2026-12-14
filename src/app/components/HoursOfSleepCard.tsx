@@ -3,6 +3,7 @@ import { Theme } from "@/types/theme";
 import { fontStyle } from "@/styles/typography";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useState } from "react";
 import {
   Platform,
   Pressable,
@@ -17,31 +18,54 @@ import GlassCard from "./GlassCard";
 
 const SLEEP_PRESETS = [6, 7, 8, 9];
 
+function formatHours(val: number | null): string {
+  if (val == null) return "";
+  return Number.isInteger(val) ? String(val) : val.toFixed(1);
+}
+
 const HoursOfSleepCard = ({ value, onChange }: HoursOfSleepCardProps) => {
   const { theme } = useTheme();
   const styles = createStyles(theme);
+  const [trailingDotFor, setTrailingDotFor] = useState<number | null>(null);
+
+  const displayHours =
+    value != null && trailingDotFor === value && Number.isInteger(value)
+      ? `${value}.`
+      : formatHours(value);
 
   const handleChange = (text: string) => {
-    const cleaned = text.replace(/[^0-9]/g, "");
+    const normalized = text.replace(",", ".").replace(/[^0-9.]/g, "");
+    const parts = normalized.split(".");
+    const cleaned =
+      parts.length > 2 ? `${parts[0]}.${parts.slice(1).join("")}` : normalized;
 
     if (cleaned === "") {
+      setTrailingDotFor(null);
       onChange(null);
       return;
     }
 
-    const num = parseInt(cleaned, 10);
+    if (cleaned === ".") {
+      setTrailingDotFor(0);
+      onChange(0);
+      return;
+    }
 
-    if (num >= 0 && num <= 24) {
-      onChange(num);
+    const num = parseFloat(cleaned);
+    if (!Number.isNaN(num) && num >= 0 && num <= 24) {
+      const rounded = Math.round(num * 10) / 10;
+      setTrailingDotFor(cleaned.endsWith(".") ? rounded : null);
+      onChange(rounded);
     }
   };
 
   const adjust = (delta: number) => {
     const current = value ?? 0;
-    const next = Math.max(0, Math.min(24, current + delta));
+    const next = Math.round(Math.max(0, Math.min(24, current + delta)) * 10) / 10;
     if (next !== current) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
+    setTrailingDotFor(null);
     onChange(next);
   };
 
@@ -49,49 +73,51 @@ const HoursOfSleepCard = ({ value, onChange }: HoursOfSleepCardProps) => {
     if (value !== hours) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
+    setTrailingDotFor(null);
     onChange(hours);
   };
 
   return (
     <GlassCard>
-      <Text style={styles.title}>Sleep</Text>
-
-      <View style={styles.content}>
-        <Pressable
-          onPress={() => adjust(-1)}
-          accessibilityLabel="Decrease hours of sleep"
-          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-        >
-          <Ionicons name="remove" size={18} color={theme.accent} />
-        </Pressable>
-
-        <View style={styles.center}>
+      <View style={styles.topRow}>
+        <View style={styles.readoutGroup}>
           <TextInput
             style={[
               styles.input,
               Platform.OS === "web" ? ({ outlineStyle: "none" } as any) : null,
             ]}
-            keyboardType="numeric"
-            value={value == null ? "" : String(value)}
+            keyboardType="decimal-pad"
+            value={displayHours}
             onChangeText={handleChange}
             placeholder="0"
             placeholderTextColor={theme.textMuted}
             selectionColor={theme.accent}
-            maxLength={2}
+            maxLength={4}
             underlineColorAndroid="transparent"
             accessibilityLabel="Hours of sleep"
           />
-
-          <Text style={styles.unit}>{value === 1 ? "hour" : "hours"}</Text>
+          <Text style={styles.unit}>{value === 1 ? "hr" : "hrs"}</Text>
         </View>
 
-        <Pressable
-          onPress={() => adjust(1)}
-          accessibilityLabel="Increase hours of sleep"
-          style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-        >
-          <Ionicons name="add" size={18} color={theme.accent} />
-        </Pressable>
+        <View style={styles.steppers}>
+          <Pressable
+            onPress={() => adjust(-0.5)}
+            accessibilityLabel="Decrease hours of sleep"
+            style={({ pressed }) => [styles.stepperBtn, pressed && styles.pressed]}
+          >
+            <Ionicons name="remove" size={20} color={theme.text} />
+          </Pressable>
+
+          <View style={styles.stepperDivider} />
+
+          <Pressable
+            onPress={() => adjust(0.5)}
+            accessibilityLabel="Increase hours of sleep"
+            style={({ pressed }) => [styles.stepperBtn, pressed && styles.pressed]}
+          >
+            <Ionicons name="add" size={20} color={theme.text} />
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.presets}>
@@ -101,6 +127,9 @@ const HoursOfSleepCard = ({ value, onChange }: HoursOfSleepCardProps) => {
             <Pressable
               key={h}
               onPress={() => selectPreset(h)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`Set sleep to ${h} hours`}
               style={({ pressed }) => [
                 styles.presetChip,
                 active && styles.presetChipActive,
@@ -125,91 +154,99 @@ const HoursOfSleepCard = ({ value, onChange }: HoursOfSleepCardProps) => {
 
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
-    title: {
-      color: theme.textSecondary,
-      ...fontStyle("semibold"),
-      fontSize: 12,
-      textTransform: "uppercase",
-      letterSpacing: 1,
-      textAlign: "center",
-      marginBottom: 18,
-    },
-
-    content: {
+    topRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      paddingHorizontal: 8,
+      gap: 12,
     },
 
-    center: {
-      alignItems: "center",
-      flex: 1,
+    readoutGroup: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 6,
+      flexShrink: 1,
     },
 
     input: {
       color: theme.text,
       ...fontStyle("bold", true),
       fontVariant: ["tabular-nums"],
-      fontSize: 38,
-      letterSpacing: -0.8,
-      textAlign: "center",
-      minWidth: 56,
+      fontSize: 32,
+      lineHeight: 38,
+      letterSpacing: -0.6,
+      minWidth: 26,
+      maxWidth: 78,
       padding: 0,
+      textAlign: "left",
     },
 
     unit: {
-      marginTop: 2,
       color: theme.textSecondary,
       ...fontStyle("medium"),
-      fontSize: 13.5,
+      fontSize: 17,
     },
 
-    button: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: theme.accentSoft,
+    steppers: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: theme.surface2,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: theme.border,
+      overflow: "hidden",
+    },
+
+    stepperBtn: {
+      width: 44,
+      height: 44,
       alignItems: "center",
       justifyContent: "center",
     },
 
+    stepperDivider: {
+      width: 1,
+      height: 22,
+      backgroundColor: theme.border,
+    },
+
     presets: {
       flexDirection: "row",
-      justifyContent: "center",
-      gap: 8,
-      marginTop: 18,
+      gap: 12,
+      marginTop: 16,
     },
 
     presetChip: {
-      paddingHorizontal: 14,
-      paddingVertical: 6,
-      borderRadius: 980,
+      flex: 1,
+      minHeight: 44,
+      borderRadius: 12,
       backgroundColor: theme.surface2,
       borderWidth: 1,
-      borderColor: "transparent",
+      borderColor: theme.border,
+      alignItems: "center",
+      justifyContent: "center",
     },
 
     presetChipActive: {
-      backgroundColor: theme.accentSoft,
-      borderColor: theme.accent + "45",
+      backgroundColor: theme.accent,
+      borderColor: theme.accent,
     },
 
     presetText: {
       ...fontStyle("medium"),
       fontVariant: ["tabular-nums"],
-      fontSize: 13,
-      color: theme.textSecondary,
+      fontSize: 15,
+      color: theme.text,
     },
 
     presetTextActive: {
       ...fontStyle("semibold"),
-      color: theme.accent,
+      color: "#FFFFFF",
     },
 
     pressed: {
       opacity: 0.72,
-      transform: [{ scale: 0.95 }],
+      transform: [{ scale: 0.96 }],
     },
   });
 

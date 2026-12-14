@@ -10,7 +10,7 @@ import useTheme from "../hooks/useTheme";
 import CustomChecklist from "./CustomChecklist";
 
 type TasksSectionProps = {
-  title: string;
+  title?: string;
   value: Task[];
   onChange: (tasks: Task[]) => void;
   allowAdd?: boolean;
@@ -41,7 +41,7 @@ const TasksSection = ({
 
   return (
     <View style={styles.section}>
-      <Text style={styles.subTitle}>{title}</Text>
+      {title ? <Text style={styles.subTitle}>{title}</Text> : null}
 
       <View style={styles.container}>
         {value.map((task, index) => (
@@ -49,71 +49,79 @@ const TasksSection = ({
             key={task.id ?? `${task.createdAt}-${index}`}
             entering={FadeIn.duration(200)}
             layout={LinearTransition.springify().damping(20).stiffness(240)}
-            style={styles.row}
           >
-            <CustomChecklist
-              ref={(ref) => {
-                inputRefs.current[index] = ref;
-              }}
-              checked={task.completed}
-              value={task.title}
-              placeholder={allowAdd ? "Write a small intention or task…" : ""}
-              returnKeyType={
-                allowAdd && index === value.length - 1 ? "next" : "done"
-              }
-              onToggle={() => {
-                const next = [...value];
-                next[index] = {
-                  ...task,
-                  completed: !task.completed,
-                };
-                onChange(next);
-              }}
-              onSubmitEditing={() => {
-                if (
-                  allowAdd &&
-                  index === value.length - 1 &&
-                  task.title.trim() !== ""
-                ) {
-                  onChange([...value, createEmptyTask()]);
-
-                  requestAnimationFrame(() => {
-                    inputRefs.current[index + 1]?.focus();
-                  });
-                }
-              }}
-              onValueChange={(text) => {
-                const next = [...value];
-                next[index] = {
-                  ...task,
-                  title: text,
-                };
-                onChange(next);
-              }}
-            />
-
-            {value.length > 1 && (
-              <Pressable
-                hitSlop={8}
-                accessibilityLabel="Remove task"
-                onPress={() => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                  onChange(value.filter((_, i) => i !== index));
+            <View style={styles.row}>
+              <CustomChecklist
+                ref={(ref) => {
+                  inputRefs.current[index] = ref;
                 }}
-              >
-                <Ionicons
-                  name="close-circle"
-                  size={20}
-                  color={theme.textMuted}
-                />
-              </Pressable>
+                checked={task.completed}
+                value={task.title}
+                placeholder={allowAdd ? "Add a small intention..." : ""}
+                returnKeyType={
+                  allowAdd && index === value.length - 1 ? "next" : "done"
+                }
+                onToggle={() => {
+                  const next = [...value];
+                  next[index] = {
+                    ...task,
+                    completed: !task.completed,
+                  };
+                  onChange(next);
+                }}
+                onSubmitEditing={() => {
+                  if (
+                    allowAdd &&
+                    index === value.length - 1 &&
+                    task.title.trim() !== ""
+                  ) {
+                    onChange([...value, createEmptyTask()]);
+
+                    requestAnimationFrame(() => {
+                      inputRefs.current[index + 1]?.focus();
+                    });
+                  }
+                }}
+                onValueChange={(text) => {
+                  const next = [...value];
+                  next[index] = {
+                    ...task,
+                    title: text,
+                  };
+                  onChange(next);
+                }}
+              />
+
+              {value.length > 1 && (
+                <Pressable
+                  style={styles.deleteButton}
+                  hitSlop={10}
+                  accessibilityLabel="Remove task"
+                  onPress={() => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    onChange(value.filter((_, i) => i !== index));
+                  }}
+                >
+                  <Ionicons
+                    name="close-circle"
+                    size={19}
+                    color={theme.textMuted}
+                  />
+                </Pressable>
+              )}
+            </View>
+
+            {(index < value.length - 1 || allowAdd) && (
+              <View style={styles.insetDivider} />
             )}
           </Animated.View>
         ))}
 
         {allowAdd && (
           <Pressable
-            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.addAction, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Add new intention"
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               if (
@@ -129,8 +137,8 @@ const TasksSection = ({
               });
             }}
           >
-            <Ionicons name="add-circle-outline" size={18} color={theme.accent} />
-            <Text style={styles.addButtonText}>Add task</Text>
+            <Ionicons name="add" size={18} color={theme.accent} />
+            <Text style={styles.addActionText}>New Intention</Text>
           </Pressable>
         )}
       </View>
@@ -141,49 +149,57 @@ const TasksSection = ({
 const createStyles = (theme: Theme) =>
   StyleSheet.create({
     section: {
-      marginTop: 4,
+      width: "100%",
     },
 
     subTitle: {
-      color: theme.textMuted,
-      ...fontStyle("medium"),
+      color: theme.textSecondary,
+      ...fontStyle("semibold"),
       fontSize: 13,
-      marginBottom: 10,
+      marginBottom: 6,
+      textAlign: "left",
     },
 
     container: {
-      gap: 4,
+      width: "100%",
     },
 
     row: {
       flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      marginBottom: 8,
+      alignItems: "flex-start",
+      paddingVertical: 6,
+      minHeight: 44,
     },
 
-    addButton: {
-      marginTop: 10,
-      alignSelf: "center",
+    deleteButton: {
+      marginLeft: 10,
+      marginTop: 6,
+      padding: 4,
+    },
+
+    insetDivider: {
+      height: 1,
+      backgroundColor: theme.border,
+      marginLeft: 36,
+    },
+
+    addAction: {
+      minHeight: 44,
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      borderRadius: 980,
-      backgroundColor: theme.accentSoft,
+      justifyContent: "flex-start",
+      gap: 6,
+      paddingTop: 4,
     },
 
-    addButtonText: {
-      marginLeft: 6,
+    addActionText: {
       color: theme.accent,
-      ...fontStyle("semibold"),
-      fontSize: 14,
+      ...fontStyle("medium"),
+      fontSize: 15,
     },
 
     pressed: {
-      opacity: 0.72,
-      transform: [{ scale: 0.97 }],
+      opacity: 0.65,
     },
   });
 

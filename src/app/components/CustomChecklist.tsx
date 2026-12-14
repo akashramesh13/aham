@@ -15,15 +15,16 @@ import CustomTextInput from "./CustomTextInput";
 
 const CustomChecklist = forwardRef<TextInput, CustomChecklistProps>(
   ({ checked, value, onToggle, onValueChange, ...props }, ref) => {
-    const { theme } = useTheme();
-    const styles = createStyles(theme);
+    const { theme, resolvedMode } = useTheme();
+    const isDark = resolvedMode === "dark";
+    const styles = createStyles(theme, isDark);
 
     const checkScale = useSharedValue(1);
 
     useEffect(() => {
       if (checked) {
         checkScale.value = withSequence(
-          withSpring(1.2, { damping: 12, stiffness: 360 }),
+          withSpring(1.18, { damping: 12, stiffness: 360 }),
           withSpring(1, { damping: 16, stiffness: 280 })
         );
       }
@@ -34,8 +35,6 @@ const CustomChecklist = forwardRef<TextInput, CustomChecklistProps>(
     }));
 
     const isEmpty = value.trim().length === 0;
-    const iconName = checked ? "checkmark-circle" : "ellipse-outline";
-    const iconColor = checked ? theme.accent : theme.textMuted;
 
     return (
       <View style={styles.container}>
@@ -50,16 +49,25 @@ const CustomChecklist = forwardRef<TextInput, CustomChecklistProps>(
             checked,
             disabled: isEmpty,
           }}
-          hitSlop={8}
-          style={isEmpty ? { opacity: 0.35 } : null}
+          hitSlop={11}
+          style={[styles.checkboxTouch, isEmpty && { opacity: 0.4 }]}
         >
-          <Animated.View style={iconAnimatedStyle}>
-            <Ionicons name={iconName} size={23} color={iconColor} />
+          <Animated.View
+            style={[
+              styles.checkboxCircle,
+              checked && styles.checkboxCircleChecked,
+              iconAnimatedStyle,
+            ]}
+          >
+            {checked && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
           </Animated.View>
         </Pressable>
 
         <CustomTextInput
           ref={ref}
+          borderless
+          multiline
+          blurOnSubmit
           style={[styles.input, checked && styles.inputChecked]}
           value={value}
           onChangeText={onValueChange}
@@ -74,18 +82,44 @@ CustomChecklist.displayName = "CustomChecklist";
 
 export default CustomChecklist;
 
-const createStyles = (theme: Theme) =>
+const createStyles = (theme: Theme, isDark: boolean) =>
   StyleSheet.create({
     container: {
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       gap: 12,
-      width: "100%",
+      flex: 1,
+      minWidth: 0,
+    },
+
+    checkboxTouch: {
+      width: 24,
+      minHeight: 36,
+      alignItems: "center",
+      justifyContent: "flex-start",
+      paddingTop: 7,
+    },
+
+    checkboxCircle: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      borderWidth: 1.5,
+      borderColor: isDark ? "#48484A" : "#C7C7CC",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: "transparent",
+    },
+
+    checkboxCircleChecked: {
+      backgroundColor: theme.accent,
+      borderColor: theme.accent,
     },
 
     input: {
       flex: 1,
       minWidth: 0,
+      lineHeight: 22,
     },
 
     inputChecked: {

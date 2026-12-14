@@ -1,6 +1,5 @@
 import { View, Pressable, StyleSheet, Platform, Keyboard } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { BlurView } from "expo-blur";
 import * as Haptics from "expo-haptics";
 import useTheme from "../hooks/useTheme";
 import { Theme } from "@/types/theme";
@@ -131,17 +130,7 @@ export default function CustomTabBar({
       style={[styles.container, containerAnimatedStyle]}
       pointerEvents="box-none"
     >
-      {Platform.OS === "ios" ? (
-        <BlurView
-          intensity={70}
-          tint={resolvedMode === "dark" ? "dark" : "light"}
-          style={styles.pill}
-        >
-          {pillContent}
-        </BlurView>
-      ) : (
-        <View style={styles.pill}>{pillContent}</View>
-      )}
+      <View style={styles.pill}>{pillContent}</View>
     </Animated.View>
   );
 }
@@ -180,7 +169,10 @@ const createStyles = (theme: Theme, isDark: boolean, bottomOffset: number) =>
   StyleSheet.create({
     container: {
       position: "absolute",
-      bottom: bottomOffset,
+      bottom:
+        Platform.OS === "web"
+          ? ("calc(14px + env(safe-area-inset-bottom))" as any)
+          : bottomOffset,
       left: 0,
       right: 0,
       alignItems: "center",
@@ -190,33 +182,26 @@ const createStyles = (theme: Theme, isDark: boolean, bottomOffset: number) =>
     },
     pill: {
       flexDirection: "row",
-      backgroundColor:
-        Platform.OS === "web"
-          ? isDark
-            ? "rgba(28, 28, 30, 0.82)"
-            : "rgba(255, 255, 255, 0.82)"
-          : theme.surface,
+      backgroundColor: theme.surfaceElevated,
       borderRadius: 980,
       padding: PILL_PADDING,
       borderWidth: 1,
-      borderColor: theme.border,
+      borderColor: isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.08)",
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
       ...(Platform.OS === "web"
         ? ({
-            backdropFilter: "blur(20px) saturate(180%)",
-            WebkitBackdropFilter: "blur(20px) saturate(180%)",
             boxShadow: isDark
-              ? "0 8px 28px rgba(0, 0, 0, 0.45)"
-              : "0 8px 24px rgba(0, 0, 0, 0.08)",
+              ? "0 4px 20px rgba(0, 0, 0, 0.45)"
+              : "0 4px 16px rgba(0, 0, 0, 0.06)",
           } as any)
         : {
             shadowColor: "#000000",
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: isDark ? 0.35 : 0.1,
-            shadowRadius: 16,
-            elevation: 8,
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: isDark ? 0.32 : 0.06,
+            shadowRadius: 12,
+            elevation: 4,
           }),
     },
     indicator: {
@@ -230,6 +215,8 @@ const createStyles = (theme: Theme, isDark: boolean, bottomOffset: number) =>
     tab: {
       width: TAB_WIDTH,
       height: 44,
+      minWidth: 44,
+      minHeight: 44,
       borderRadius: 980,
       alignItems: "center",
       justifyContent: "center",
