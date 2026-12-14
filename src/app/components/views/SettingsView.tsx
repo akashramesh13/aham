@@ -33,10 +33,37 @@ import GlassCard from "../GlassCard";
 import useTheme from "../../hooks/useTheme";
 
 const THEME_SEGMENTS: { value: ThemeMode; label: string }[] = [
-  { value: "system", label: "System" },
+  { value: "system", label: "Auto" },
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
 ];
+
+type IconName = React.ComponentProps<typeof Ionicons>["name"];
+
+function SettingBadge({
+  icon,
+  color,
+}: {
+  icon: IconName;
+  color: string;
+}) {
+  return (
+    <View style={[badgeStyles.box, { backgroundColor: color }]}>
+      <Ionicons name={icon} size={16} color="#FFFFFF" />
+    </View>
+  );
+}
+
+const badgeStyles = StyleSheet.create({
+  box: {
+    width: 28,
+    height: 28,
+    borderRadius: 7,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+});
 
 function downloadDailyReminderICS(hour: number, minute: number) {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
@@ -287,7 +314,10 @@ export default function Settings() {
             <Text style={styles.sectionTitle}>APPEARANCE</Text>
             <GlassCard style={styles.groupedCard}>
               <View style={styles.row}>
-                <Text style={styles.label}>Theme</Text>
+                <SettingBadge icon="contrast-outline" color="#5856D6" />
+                <View style={styles.labelGroup}>
+                  <Text style={styles.label}>Theme</Text>
+                </View>
                 <View style={styles.segmentedControl}>
                   {THEME_SEGMENTS.map((segment) => {
                     const active = mode === segment.value;
@@ -324,7 +354,13 @@ export default function Settings() {
               <View style={styles.insetDivider} />
 
               <View style={styles.row}>
-                <Text style={styles.label}>Intro Animation</Text>
+                <SettingBadge icon="sparkles-outline" color={theme.accent} />
+                <View style={styles.labelGroup}>
+                  <Text style={styles.label}>Intro Animation</Text>
+                  <Text style={styles.subLabel}>
+                    Play opening mark on launch
+                  </Text>
+                </View>
                 <CustomSwitch
                   value={showLaunchAlways}
                   onValueChange={toggleLaunchAlways}
@@ -344,12 +380,18 @@ export default function Settings() {
                   accessibilityRole="button"
                   accessibilityLabel="Download daily calendar reminder"
                 >
-                  <Text style={styles.label}>Daily Reminder</Text>
-                  <View style={styles.valueWithChevron}>
-                    <Text style={styles.mutedValue}>8:00 PM (.ics)</Text>
+                  <SettingBadge icon="notifications-outline" color="#FF9500" />
+                  <View style={styles.labelGroup}>
+                    <Text style={styles.label}>Daily Reminder</Text>
+                    <Text style={styles.subLabel}>
+                      Download 8:00 PM calendar event
+                    </Text>
+                  </View>
+                  <View style={styles.trailing}>
+                    <Text style={styles.mutedValue}>.ics</Text>
                     <Ionicons
                       name="chevron-forward"
-                      size={17}
+                      size={16}
                       color={theme.textMuted}
                     />
                   </View>
@@ -357,7 +399,13 @@ export default function Settings() {
               ) : (
                 <>
                   <View style={styles.row}>
-                    <Text style={styles.label}>Daily Reminder</Text>
+                    <SettingBadge icon="notifications-outline" color="#FF9500" />
+                    <View style={styles.labelGroup}>
+                      <Text style={styles.label}>Daily Reminder</Text>
+                      <Text style={styles.subLabel}>
+                        One gentle evening check-in
+                      </Text>
+                    </View>
                     <CustomSwitch
                       value={reminderEnabled}
                       onValueChange={toggleReminder}
@@ -369,7 +417,10 @@ export default function Settings() {
                     <>
                       <View style={styles.insetDivider} />
                       <View style={styles.row}>
-                        <Text style={styles.label}>Reminder Time</Text>
+                        <SettingBadge icon="time-outline" color={theme.accent} />
+                        <View style={styles.labelGroup}>
+                          <Text style={styles.label}>Reminder Time</Text>
+                        </View>
 
                         {Platform.OS === "ios" ? (
                           <DateTimePicker
@@ -420,8 +471,26 @@ export default function Settings() {
             <Text style={styles.sectionTitle}>DATA & PRIVACY</Text>
             <GlassCard style={styles.groupedCard}>
               <View style={styles.row}>
-                <Text style={styles.label}>Storage</Text>
-                <Text style={styles.mutedValue}>SQLite · On-Device Only</Text>
+                <SettingBadge icon="lock-closed" color="#34C759" />
+                <View style={styles.labelGroup}>
+                  <Text style={styles.label}>Local Storage</Text>
+                  <Text style={styles.subLabel}>
+                    Stored exclusively in on-device SQLite
+                  </Text>
+                </View>
+                <Text style={styles.mutedValue}>On-Device</Text>
+              </View>
+
+              <View style={styles.insetDivider} />
+
+              <View style={styles.row}>
+                <SettingBadge icon="shield-checkmark" color="#30B0C7" />
+                <View style={styles.labelGroup}>
+                  <Text style={styles.label}>Offline Guarantee</Text>
+                  <Text style={styles.subLabel}>
+                    Zero network permissions. Nothing ever leaves this device.
+                  </Text>
+                </View>
               </View>
 
               <View style={styles.insetDivider} />
@@ -433,14 +502,20 @@ export default function Settings() {
                 accessibilityRole="button"
                 accessibilityLabel="Export journal entries"
               >
-                <Text style={styles.label}>Export Journal</Text>
-                <View style={styles.valueWithChevron}>
+                <SettingBadge icon="share-outline" color="#5856D6" />
+                <View style={styles.labelGroup}>
+                  <Text style={styles.label}>Export Journal</Text>
+                  <Text style={styles.subLabel}>
+                    Save entries as JSON or Markdown
+                  </Text>
+                </View>
+                <View style={styles.trailing}>
                   <Text style={styles.mutedValue}>
-                    {isExporting ? "Preparing…" : "JSON / Markdown"}
+                    {isExporting ? "Preparing…" : "Backup"}
                   </Text>
                   <Ionicons
                     name="chevron-forward"
-                    size={17}
+                    size={16}
                     color={theme.textMuted}
                   />
                 </View>
@@ -453,20 +528,18 @@ export default function Settings() {
             <Text style={styles.sectionTitle}>ABOUT</Text>
             <GlassCard style={styles.groupedCard}>
               <View style={styles.row}>
-                <Text style={styles.label}>Version</Text>
+                <SettingBadge icon="information-circle" color="#8E8E93" />
+                <View style={styles.labelGroup}>
+                  <Text style={styles.label}>Version</Text>
+                </View>
                 <Text style={[styles.mutedValue, styles.tabularNums]}>
                   {appVersion}
                 </Text>
               </View>
-
-              <View style={styles.insetDivider} />
-
-              <View style={styles.row}>
-                <Text style={styles.label}>Offline Guarantee</Text>
-                <Text style={styles.mutedValue}>Zero network permissions</Text>
-              </View>
             </GlassCard>
           </View>
+
+          <Text style={styles.footerNote}>Aham · Private. Simple. Offline.</Text>
         </View>
       </ScrollView>
 
@@ -571,19 +644,23 @@ const createStyles = (theme: Theme, bottomClearance: number) =>
     },
 
     row: {
-      minHeight: 50,
-      paddingHorizontal: 18,
-      paddingVertical: 10,
+      minHeight: 52,
+      paddingHorizontal: 16,
+      paddingVertical: 11,
       flexDirection: "row",
-      justifyContent: "space-between",
       alignItems: "center",
-      gap: 12,
+      gap: 14,
     },
 
     insetDivider: {
       height: 1,
       backgroundColor: theme.border,
-      marginLeft: 18,
+      marginLeft: 58,
+    },
+
+    labelGroup: {
+      flex: 1,
+      minWidth: 0,
     },
 
     label: {
@@ -592,22 +669,31 @@ const createStyles = (theme: Theme, bottomClearance: number) =>
       fontSize: 16,
     },
 
+    subLabel: {
+      marginTop: 2,
+      color: theme.textSecondary,
+      ...fontStyle("regular"),
+      fontSize: 13,
+      lineHeight: 18,
+    },
+
     mutedValue: {
       color: theme.textMuted,
       ...fontStyle("regular"),
       fontSize: 14.5,
       textAlign: "right",
+      flexShrink: 0,
     },
 
     tabularNums: {
       fontVariant: ["tabular-nums"],
     },
 
-    valueWithChevron: {
+    trailing: {
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      flexShrink: 1,
+      flexShrink: 0,
     },
 
     segmentedControl: {
@@ -617,13 +703,14 @@ const createStyles = (theme: Theme, bottomClearance: number) =>
       padding: 3,
       borderWidth: 1,
       borderColor: theme.border,
+      flexShrink: 0,
     },
 
     segmentItem: {
-      paddingHorizontal: 11,
-      paddingVertical: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
       borderRadius: 7,
-      minHeight: 32,
+      minHeight: 30,
       justifyContent: "center",
       alignItems: "center",
     },
@@ -648,6 +735,7 @@ const createStyles = (theme: Theme, bottomClearance: number) =>
       paddingHorizontal: 14,
       paddingVertical: 7,
       borderRadius: 980,
+      flexShrink: 0,
     },
 
     timeText: {
@@ -655,6 +743,15 @@ const createStyles = (theme: Theme, bottomClearance: number) =>
       ...fontStyle("semibold"),
       fontVariant: ["tabular-nums"],
       fontSize: 15,
+    },
+
+    footerNote: {
+      marginTop: 28,
+      textAlign: "center",
+      color: theme.textMuted,
+      ...fontStyle("regular"),
+      fontSize: 12.5,
+      letterSpacing: 0.2,
     },
 
     pressed: {
