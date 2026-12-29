@@ -41,7 +41,7 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
 
@@ -52,18 +52,16 @@ export default function Root({ children }: PropsWithChildren) {
             __html: `
               :root {
                 color-scheme: light dark;
-                --apple-font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+                --apple-font: "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
               }
               html.platform-apple {
-                --apple-font: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+                --apple-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", sans-serif;
               }
               html, body {
                 background-color: #FFFFFF;
                 font-family: var(--apple-font);
-                font-feature-settings: "cv02", "cv03", "cv04", "cv11";
                 -webkit-font-smoothing: antialiased;
                 -moz-osx-font-smoothing: grayscale;
-                text-rendering: optimizeLegibility;
               }
               @media (prefers-color-scheme: dark) {
                 html, body {
