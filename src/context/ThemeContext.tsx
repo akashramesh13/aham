@@ -1,3 +1,4 @@
+import LoadingDots from "@/components/LoadingDots";
 import { getTheme, saveTheme } from "@/storage/theme";
 import { ThemeMode } from "@/types/theme";
 import { ThemeContextType } from "@/types/themeContext";
@@ -26,7 +27,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   if (loading) {
-    return null;
+    return <LoadingDots />;
   }
 
   const setTheme = async (newTheme: ThemeMode) => {

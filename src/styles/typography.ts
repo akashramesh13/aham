@@ -3,7 +3,9 @@ import { Platform, TextStyle } from "react-native";
 type FontWeightKey = "regular" | "medium" | "semibold" | "bold";
 
 const WEB_STACK =
-  '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif';
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif';
+const WEB_DISPLAY_STACK =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif';
 
 const ANDROID_MAP: Record<FontWeightKey, string> = {
   regular: "TitleFont-Regular",
@@ -34,7 +36,7 @@ export function fontStyle(
   }
   if (Platform.OS === "web") {
     return {
-      fontFamily: WEB_STACK,
+      fontFamily: isDisplay ? WEB_DISPLAY_STACK : WEB_STACK,
       fontWeight: WEIGHT_MAP[weight],
     };
   }

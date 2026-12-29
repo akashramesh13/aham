@@ -1,3 +1,4 @@
+import LoadingDots from "@/components/LoadingDots";
 import { migrateDatabase } from "@/backend/database/migrate";
 import { ThemeProvider } from "@/context/ThemeContext";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -99,8 +100,14 @@ export default function RootLayout() {
     }
   }, [loaded, isReady, showLaunch]);
 
+  useEffect(() => {
+    if (loaded && isReady) return;
+    const timer = setTimeout(() => { void SplashScreen.hideAsync(); }, 400);
+    return () => clearTimeout(timer);
+  }, [loaded, isReady]);
+
   if (!isReady || !loaded) {
-    return null;
+    return <LoadingDots />;
   }
 
   return (
