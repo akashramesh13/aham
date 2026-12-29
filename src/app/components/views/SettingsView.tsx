@@ -1,6 +1,6 @@
 import { Theme, ThemeMode } from "@/types/theme";
 import { fontStyle } from "@/styles/typography";
-import { Ionicons } from "@expo/vector-icons";
+import { Feather, Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Constants from "expo-constants";
@@ -324,6 +324,7 @@ export default function Settings() {
                     return (
                       <Pressable
                         key={segment.value}
+                        accessibilityLabel={segment.label}
                         onPress={() => {
                           if (!active) {
                             Haptics.selectionAsync();
@@ -337,6 +338,11 @@ export default function Settings() {
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
                       >
+                        <Feather
+                          name={segment.value === "system" ? "monitor" : segment.value === "light" ? "sun" : "moon"}
+                          size={20}
+                          color={active ? theme.text : theme.textSecondary}
+                        />
                         <Text
                           style={[
                             styles.segmentText,
@@ -707,10 +713,12 @@ const createStyles = (theme: Theme, bottomClearance: number) =>
     },
 
     segmentItem: {
-      paddingHorizontal: 10,
+      minWidth: 48,
+      gap: 3,
+      paddingHorizontal: 4,
       paddingVertical: 5,
       borderRadius: 7,
-      minHeight: 30,
+      minHeight: 48,
       justifyContent: "center",
       alignItems: "center",
     },
