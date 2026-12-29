@@ -36,7 +36,7 @@ export function fontStyle(
   }
   if (Platform.OS === "web") {
     return {
-      fontFamily: isDisplay ? WEB_DISPLAY_STACK : WEB_STACK,
+      fontFamily: WEB_STACK,
       fontWeight: WEIGHT_MAP[weight],
     };
   }
