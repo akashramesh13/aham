@@ -141,7 +141,7 @@ function formatJournalAsMarkdown(rawJson: string): string {
 export default function Settings() {
   const { mode, resolvedMode, setTheme, theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const bottomClearance = Math.max(insets.bottom, 16) + 96;
+  const bottomClearance = Math.max(insets.bottom, 16) + 68;
   const styles = createStyles(theme, bottomClearance);
 
   const [isExporting, setIsExporting] = useState(false);
@@ -154,7 +154,7 @@ export default function Settings() {
     return d;
   });
   const [showPicker, setShowPicker] = useState(false);
-  const [showLaunchAlways, setShowLaunchAlways] = useState(true);
+  const [showLaunchAlways, setShowLaunchAlways] = useState(false);
 
   const scheduleDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const appVersion = Constants.expoConfig?.version ?? "1.0.0";
@@ -172,7 +172,7 @@ export default function Settings() {
       }
 
       const launchSetting = await AsyncStorage.getItem("showLaunchAlways");
-      setShowLaunchAlways(launchSetting !== "false");
+      setShowLaunchAlways(launchSetting === "true");
     };
 
     loadSettings();
@@ -304,6 +304,7 @@ export default function Settings() {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
+        style={styles.scrollViewport}
         contentContainerStyle={styles.content}
       >
         <View style={styles.inner}>
@@ -610,6 +611,11 @@ export default function Settings() {
 
 const createStyles = (theme: Theme, bottomClearance: number) =>
   StyleSheet.create({
+    scrollViewport: {
+      marginBottom: Platform.OS === "web"
+        ? ("calc(80px + env(safe-area-inset-bottom))" as any)
+        : bottomClearance,
+    },
     container: {
       flex: 1,
       backgroundColor: theme.background,
@@ -618,10 +624,7 @@ const createStyles = (theme: Theme, bottomClearance: number) =>
     content: {
       paddingHorizontal: 16,
       paddingTop: 8,
-      paddingBottom:
-        Platform.OS === "web"
-          ? ("calc(96px + env(safe-area-inset-bottom))" as any)
-          : bottomClearance,
+      paddingBottom: 20,
       alignItems: "center",
     },
 

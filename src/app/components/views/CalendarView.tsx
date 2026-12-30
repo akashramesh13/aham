@@ -58,7 +58,7 @@ function hasMeaningfulEntry(dayData: DailyJournal | null): boolean {
 export default function CalendarScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const bottomClearance = Math.max(insets.bottom, 16) + 96;
+  const bottomClearance = Math.max(insets.bottom, 16) + 68;
   const styles = createStyles(theme, bottomClearance);
   const params = useLocalSearchParams<{ date?: string; selectedDate?: string }>();
   const initialDate = params.date ?? params.selectedDate;
@@ -176,6 +176,7 @@ export default function CalendarScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
+        style={styles.scrollViewport}
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.inner}>
@@ -405,6 +406,11 @@ export default function CalendarScreen() {
 
 const createStyles = (theme: Theme, bottomClearance: number) =>
   StyleSheet.create({
+    scrollViewport: {
+      marginBottom: Platform.OS === "web"
+        ? ("calc(80px + env(safe-area-inset-bottom))" as any)
+        : bottomClearance,
+    },
     container: {
       flex: 1,
       backgroundColor: theme.background,
@@ -412,10 +418,7 @@ const createStyles = (theme: Theme, bottomClearance: number) =>
     scrollContent: {
       paddingHorizontal: 16,
       paddingTop: 8,
-      paddingBottom:
-        Platform.OS === "web"
-          ? ("calc(96px + env(safe-area-inset-bottom))" as any)
-          : bottomClearance,
+      paddingBottom: 20,
       alignItems: "center",
     },
     inner: {

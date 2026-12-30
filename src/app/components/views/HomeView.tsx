@@ -12,7 +12,7 @@ import { useState } from "react";
 export default function HomeScreen() {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
-  const bottomClearance = Math.max(insets.bottom, 16) + 96;
+  const bottomClearance = Math.max(insets.bottom, 16) + 68;
   const styles = createStyles(theme, bottomClearance);
   const [isEditingPast, setIsEditingPast] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -22,6 +22,7 @@ export default function HomeScreen() {
       <AmbientBackground />
       <KeyboardAwareScrollView
         showsVerticalScrollIndicator={false}
+        style={styles.scrollViewport}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
@@ -40,6 +41,11 @@ export default function HomeScreen() {
 
 const createStyles = (theme: Theme, bottomClearance: number) =>
   StyleSheet.create({
+    scrollViewport: {
+      marginBottom: Platform.OS === "web"
+        ? ("calc(80px + env(safe-area-inset-bottom))" as any)
+        : bottomClearance,
+    },
     container: {
       flex: 1,
       backgroundColor: theme.background,
@@ -47,10 +53,7 @@ const createStyles = (theme: Theme, bottomClearance: number) =>
     scrollContent: {
       paddingHorizontal: 16,
       paddingTop: 8,
-      paddingBottom:
-        Platform.OS === "web"
-          ? ("calc(96px + env(safe-area-inset-bottom))" as any)
-          : bottomClearance,
+      paddingBottom: 20,
       alignItems: "center",
     },
     inner: {

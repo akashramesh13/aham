@@ -10,7 +10,7 @@ const WEB_DISPLAY_STACK =
 const ANDROID_MAP: Record<FontWeightKey, string> = {
   regular: "TitleFont-Regular",
   medium: "TitleFont-Medium",
-  semibold: "TitleFont-Bold",
+  semibold: "TitleFont-SemiBold",
   bold: "TitleFont-Bold",
 };
 

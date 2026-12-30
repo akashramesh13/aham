@@ -444,8 +444,8 @@ const createStyles = (theme: Theme) =>
       alignItems: "flex-end",
     },
     iconButton: {
-      width: 40,
-      height: 40,
+      width: 44,
+      height: 44,
       borderRadius: 20,
       backgroundColor: theme.surface,
       alignItems: "center",

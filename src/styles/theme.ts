@@ -9,7 +9,7 @@ export const lightTheme: Theme = {
   surfaceElevated: "#FFFFFF",
 
   text: "#1D1D1F",
-  textSecondary: "#6E6E73",
+  textSecondary: "#515154",
   textMuted: "#8E8E93",
 
   border: "#E5E7EB",
@@ -31,7 +31,7 @@ export const darkTheme: Theme = {
   surfaceElevated: "#2C2C2E",
 
   text: "#F5F5F7",
-  textSecondary: "#AEAEB2",
+  textSecondary: "#CECED1",
   textMuted: "#8E8E93",
 
   border: "rgba(84, 84, 88, 0.55)",
